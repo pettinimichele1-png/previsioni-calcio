@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "25.6";
+  var VERSIONE_APP = "25.7";
 
   var stato = {
     dati: null,
