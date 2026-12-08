@@ -1,6 +1,6 @@
 /* Previsioni - logica dell'app.
- * Dalla v26.5 la barra ha Palinsesto (palinsesto.json: quote di Pinnacle e
- * partite simili del passato) e Value bet (valuebet.json: la prova sulla
+ * Dalla v26.5 la barra ha Palinsesto (palinsesto.json: quote di Pinnacle e,
+ * dalla v26.6, partite del passato con la stessa identica quota) e Value bet (valuebet.json: la prova sulla
  * carta), scritti da ~/archivio_quote/palinsesto.py. Le schermate sotto
  * (sistema in pausa dal 4/12/2026) restano raggiungibili dal loro indirizzo.
  * Legge app.json, prodotto ogni mezz'ora dal sistema sul server, e
@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "26.5";
+  var VERSIONE_APP = "26.6";
 
   var stato = {
     dati: null,
@@ -31,7 +31,7 @@
     mercati: {},               // pagina della partita: gruppi di mercati aperti
     grafico: null,             // risultati: i punti del grafico, per il dito
     notifiche: "sconosciuto",  // attive, spente, negate, installa, non-supportate
-    pal: null,                 // palinsesto.json (v26.5): partite con Pinnacle e partite simili del passato
+    pal: null,                 // palinsesto.json (v26.5): partite con Pinnacle e stessa quota nel passato (v26.6)
     palCaricato: false,
     vb: null,                  // valuebet.json (v26.5): giocate della prova sulla carta
     pGiorno: null,             // palinsesto: giorno scelto (all'inizio il primo)
@@ -1998,8 +1998,8 @@
 
   // ---------------------------------------------------------------
   //  PALINSESTO (v26.5): le partite con le quote di Pinnacle senza
-  //  margine e, per ognuna, come sono finite le 1.000 partite del
-  //  passato con quote simili (palinsesto.json, da palinsesto.py)
+  //  margine e, per ognuna, come sono finite le partite del
+  //  passato con la stessa identica quota (v26.6) (palinsesto.json, da palinsesto.py)
   // ---------------------------------------------------------------
   function senzaPalinsesto() {
     if (!stato.palCaricato) return '<div class="caricamento">Caricamento…</div>';
@@ -2059,7 +2059,7 @@
       html += '<div class="vuoto"><h3>Nessuna partita</h3>Con questi filtri non ci sono partite con le quote di Pinnacle.' +
               '<br><button data-pazzera="1">Mostra tutto</button></div>';
     } else {
-      html += '<p class="nota">Percentuali dalle quote di Pinnacle senza margine. Sotto, come sono finite le partite del passato con quote simili.</p>';
+      html += '<p class="nota">Percentuali dalle quote di Pinnacle senza margine. Sotto, quante volte è uscito ogni esito nelle partite del passato con la stessa identica quota (fra parentesi quante sono).</p>';
     }
     gruppi.forEach(function (g) {
       html += '<section class="gruppo"><div class="gruppo-testa"><h2>' + esc(titoloGiorno(g.k)) + "</h2><span>" +
@@ -2067,7 +2067,7 @@
       g.partite.forEach(function (m) {
         var p = tre(m.pin);
         var max = Math.max(p["1"], p["X"], p["2"]);
-        var s = m.simili;
+        var s = m.passato;
         var r = m.risultato;
         html += '<a class="partita carta" href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
           '<div class="riga"><div class="ora"><b>' + oraDi(data(m.inizio)) + "</b><span>" + esc(etichetta(m.campionato)) + "</span></div>" +
@@ -2077,8 +2077,9 @@
           '<div class="pillole">' + ["1", "X", "2"].map(function (k) {
             return '<div class="pillola' + (p[k] === max ? " forte" : "") + '"><small>' + k + "</small><b>" + pct(p[k]) + "</b></div>";
           }).join("") + "</div></div>" + barra3(p) +
-          (s ? '<div class="pal-passato">Passato: 1 <b>' + pct(s["1"]) + "</b> · X <b>" + pct(s["X"]) + "</b> · 2 <b>" + pct(s["2"]) +
-               "</b> · Over 2,5 <b>" + pct(s.over25) + "</b></div>" : "") + "</a>";
+          (s ? '<div class="pal-passato">Stessa quota nel passato: ' + ["1", "X", "2"].map(function (k) {
+            return s[k] ? k + " <b>" + pct(s[k][2]) + "</b> (" + s[k][1] + ")" : k + " –";
+          }).join(" · ") + "</div>" : "") + "</a>";
       });
       html += "</section>";
     });
@@ -2090,7 +2091,7 @@
     (stato.pal.partite || []).forEach(function (x) { if (x.id === id) m = x; });
     var indietro = '<a class="indietro" href="#/palinsesto">' + icona("sinistra") + "Palinsesto</a>";
     if (!m) return indietro + '<div class="vuoto"><h3>Partita non trovata</h3>Forse è già passata o Pinnacle non la quota più.</div>';
-    var d = data(m.inizio), s = m.simili, r = m.risultato, pin = m.pin;
+    var d = data(m.inizio), s = m.passato, r = m.risultato, pin = m.pin;
     var n = nomeLega(m.campionato), b = bandiera(n.paese);
     var html = indietro + testa(m.casa + " – " + m.fuori,
       esc((b ? b + " " : "") + n.nome + (n.paese && !b ? " · " + n.paese : "")) + " · " + esc(dataBreve(d)) + " " + oraDi(d));
@@ -2110,35 +2111,41 @@
       (pin.qover ? " · Over 2,5 " + quota(pin.qover) + " · Under " + quota(pin.qunder) : "") +
       ". Sotto ogni percentuale la quota giusta. Ultima lettura " + oraDi(data(pin.ora)) + " del " + dataBreve(data(pin.ora)) +
       (pin.vecchia ? " (quota ferma da più di 20 minuti)" : "") + ".</p></section>";
-    if (!s) return html + '<p class="nota">Per questa partita non ci sono abbastanza partite simili nel passato.</p></div>';
-    function riga(nome, a, bb) {
-      var diff = a != null && bb != null ? bb - a : null;
-      return '<span class="c nome">' + nome + '</span><span class="c dx">' + (a != null ? pct(a) : "–") +
-        '</span><span class="c dx forte">' + pct(bb) + '</span><span class="c dx' +
-        (diff != null && Math.abs(diff) >= 0.03 ? (diff > 0 ? " turchese" : " arancio") : "") + '">' +
-        (diff != null ? segno(diff) : "–") + "</span>";
+    if (!s) return html + '<p class="nota">Nel passato non ci sono partite con queste quote identiche.</p></div>';
+    // v26.6: per ogni esito le partite con la stessa identica quota di Pinnacle (al centesimo)
+    function riga(nome, k, pp) {
+      var v = s[k];
+      if (!v) return '<span class="c nome">' + nome + '</span><span class="c dx">–</span><span class="c dx">' + pct(pp) +
+        '</span><span class="c dx">–<small>nessuna</small></span>';
+      return '<span class="c nome">' + nome + '</span><span class="c dx">' + quota(v[0]) + '</span><span class="c dx">' + pct(pp) +
+        '</span><span class="c dx forte' + (v[1] < 30 ? " arancio" : "") + '">' + pct(v[2]) + "<small>" + v[1] +
+        (v[1] === 1 ? " partita" : " partite") + "</small></span>";
     }
-    html += '<section class="riquadro carta"><h2 class="titoletto">Nel passato, con quote come queste</h2>' +
-      '<p class="testo fioco">' + String(s.n).replace(/\B(?=(\d{3})+(?!\d))/g, ".") +
-      " partite del passato con quote di Pinnacle simili (" + esc(s.quote) + ", in media a " + pct(s.distanza, 1).replace("%", "") +
-      " punti di distanza): quante volte è uscito ogni esito.</p>" +
-      '<div class="tabella"><span class="ti">Esito</span><span class="ti dx">Pinnacle</span><span class="ti dx">Passato</span><span class="ti dx">Diff.</span>' +
-      riga(esc(m.casa) + " vince (1)", pin["1"], s["1"]) + riga("Pareggio (X)", pin["X"], s["X"]) +
-      riga(esc(m.fuori) + " vince (2)", pin["2"], s["2"]) +
-      riga("Over 2,5", pin.over25, s.over25) + "</div>" +
-      '<div class="tabella"><span class="ti">Solo dal passato</span><span class="ti dx"></span><span class="ti dx">Passato</span><span class="ti dx">Quota</span>';
-    function sola(nome, v) {
-      if (v == null) return "";
-      return '<span class="c nome">' + nome + '</span><span class="c dx"></span><span class="c dx forte">' + pct(v) +
-        '</span><span class="c dx">' + quota(1 / Math.max(v, 0.001)) + "</span>";
+    html += '<section class="riquadro carta"><h2 class="titoletto">Nel passato, con la stessa quota</h2>' +
+      '<p class="testo fioco">Per ogni esito, le partite del passato in cui Pinnacle dava a quell\'esito la stessa identica quota ' +
+      "(al centesimo): quante volte è uscito.</p>" +
+      '<div class="tabella passato"><span class="ti">Esito</span><span class="ti dx">Quota</span><span class="ti dx">Pinnacle</span><span class="ti dx">Uscito</span>' +
+      riga(esc(m.casa) + " vince (1)", "1", pin["1"]) + riga("Pareggio (X)", "X", pin["X"]) +
+      riga(esc(m.fuori) + " vince (2)", "2", pin["2"]) +
+      (pin.over25 != null ? riga("Over 2,5", "over25", pin.over25) : "") + "</div>";
+    var a = s.altri;
+    if (a) {
+      html += '<div class="tabella"><span class="ti">Altri mercati</span><span class="ti dx"></span><span class="ti dx">Uscito</span><span class="ti dx">Quota</span>';
+      var sola = function (nome, v) {
+        if (v == null) return "";
+        return '<span class="c nome">' + nome + '</span><span class="c dx"></span><span class="c dx forte">' + pct(v) +
+          '</span><span class="c dx">' + quota(1 / Math.max(v, 0.001)) + "</span>";
+      };
+      html += sola("Over 1,5", a.over15) + sola("Over 3,5", a.over35) + sola("Gol (segnano tutte e due)", a.gol) +
+        sola("1° tempo: 1", a.pt1) + sola("1° tempo: X", a.ptX) + sola("1° tempo: 2", a.pt2) +
+        sola("1° tempo: Over 0,5", a.pt_over05) + sola("1° tempo: Over 1,5", a.pt_over15) +
+        (a.esatti || []).map(function (e) { return sola("Risultato esatto " + esc(e[0]), e[1]); }).join("") + "</div>" +
+        '<p class="testo fioco">Altri mercati: le ' + a.n + " partite in cui la favorita (" + esc(a.esito) + ") era quotata " +
+        quota(a.quota) + ". Accanto la quota giusta secondo quelle partite.</p>";
     }
-    html += sola("Over 1,5", s.over15) + sola("Over 3,5", s.over35) + sola("Gol (segnano tutte e due)", s.gol) +
-      sola("1° tempo: 1", s.pt1) + sola("1° tempo: X", s.ptX) + sola("1° tempo: 2", s.pt2) +
-      sola("1° tempo: Over 0,5", s.pt_over05) + sola("1° tempo: Over 1,5", s.pt_over15) +
-      (s.esatti || []).map(function (e) { return sola("Risultato esatto " + esc(e[0]), e[1]); }).join("") + "</div>" +
-      '<p class="testo fioco">Prova sull\'archivio (38.000 partite, 8/12/2026): le partite simili danno quasi le stesse ' +
-      "probabilità di Pinnacle, ma non la battono su 1X2 e Over 2,5. Servono da confronto e per i mercati che qui Pinnacle non dà. " +
-      "Le differenze di 1-3 punti sono quasi sempre caso.</p></section>";
+    html += '<p class="testo fioco">In arancione gli esiti con meno di 30 partite: lì il numero è quasi tutto caso. ' +
+      "Anche con 100-200 partite può sbagliare di 5-7 punti. Prova sull'archivio (38.000 partite, 8/12/2026): il passato " +
+      "con quote uguali o vicine non prevede meglio di Pinnacle.</p></section>";
     return html + "</div>";
   }
 
