@@ -1,4 +1,8 @@
 /* Previsioni - logica dell'app.
+ * Dalla v26.5 la barra ha Palinsesto (palinsesto.json: quote di Pinnacle e
+ * partite simili del passato) e Value bet (valuebet.json: la prova sulla
+ * carta), scritti da ~/archivio_quote/palinsesto.py. Le schermate sotto
+ * (sistema in pausa dal 4/12/2026) restano raggiungibili dal loro indirizzo.
  * Legge app.json, prodotto ogni mezz'ora dal sistema sul server, e
  * valore.json, scritto da valore.py. Quattro schermate nella barra in
  * basso: Oggi (le giocate di valore da fare adesso), Partite (con la
@@ -9,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "26.4";
+  var VERSIONE_APP = "26.5";
 
   var stato = {
     dati: null,
@@ -26,7 +30,12 @@
     oggiAperto: {},            // oggi: righe "in corso" e "chiuse" aperte
     mercati: {},               // pagina della partita: gruppi di mercati aperti
     grafico: null,             // risultati: i punti del grafico, per il dito
-    notifiche: "sconosciuto"   // attive, spente, negate, installa, non-supportate
+    notifiche: "sconosciuto",  // attive, spente, negate, installa, non-supportate
+    pal: null,                 // palinsesto.json (v26.5): partite con Pinnacle e partite simili del passato
+    palCaricato: false,
+    vb: null,                  // valuebet.json (v26.5): giocate della prova sulla carta
+    pGiorno: null,             // palinsesto: giorno scelto (all'inizio il primo)
+    pLega: "tutte"             // palinsesto: campionato scelto
   };
 
   var schermo = document.getElementById("schermo");
@@ -1988,6 +1997,196 @@
   }
 
   // ---------------------------------------------------------------
+  //  PALINSESTO (v26.5): le partite con le quote di Pinnacle senza
+  //  margine e, per ognuna, come sono finite le 1.000 partite del
+  //  passato con quote simili (palinsesto.json, da palinsesto.py)
+  // ---------------------------------------------------------------
+  function senzaPalinsesto() {
+    if (!stato.palCaricato) return '<div class="caricamento">Caricamento…</div>';
+    return '<div class="vuoto"><h3>Nessun dato</h3>Non riesco a scaricare il palinsesto. Controlla la connessione e riprova.' +
+           '<br><button data-ricarica="1">Riprova</button></div>';
+  }
+  function tre(p) { return { "1": p["1"], "X": p["X"], "2": p["2"] }; }
+  function vistaPalinsesto() {
+    var tutte = stato.pal.partite || [];
+    var giorni = [];
+    tutte.forEach(function (m) {
+      var k = chiaveGiorno(data(m.inizio));
+      if (giorni.indexOf(k) < 0) giorni.push(k);
+    });
+    if (stato.pGiorno == null || (stato.pGiorno !== "tutti" && giorni.indexOf(stato.pGiorno) < 0)) {
+      stato.pGiorno = giorni.length ? giorni[0] : "tutti";
+    }
+    var delGiorno = tutte.filter(function (m) {
+      return stato.pGiorno === "tutti" || chiaveGiorno(data(m.inizio)) === stato.pGiorno;
+    });
+    var conteggio = {};
+    delGiorno.forEach(function (m) { conteggio[m.campionato] = (conteggio[m.campionato] || 0) + 1; });
+    var leghe = Object.keys(conteggio).sort(function (a, b) { return conteggio[b] - conteggio[a] || (a < b ? -1 : 1); });
+    if (stato.pLega !== "tutte" && !conteggio[stato.pLega]) stato.pLega = "tutte";
+    function etichetta(c) {
+      var n = nomeLega(c), b = bandiera(n.paese);
+      return b ? b + " " + n.nome : (n.paese ? n.nome + " · " + n.paese : n.nome);
+    }
+    var filtrate = delGiorno.filter(function (m) { return stato.pLega === "tutte" || m.campionato === stato.pLega; });
+    var gruppi = [];
+    filtrate.forEach(function (m) {
+      var k = chiaveGiorno(data(m.inizio));
+      var g = gruppi.length && gruppi[gruppi.length - 1].k === k ? gruppi[gruppi.length - 1] : null;
+      if (!g) { g = { k: k, partite: [] }; gruppi.push(g); }
+      g.partite.push(m);
+    });
+
+    var agg = stato.pal.generato ? oraDi(data(stato.pal.generato)) : "";
+    var n = filtrate.length;
+    var html = testa("Palinsesto", "Quote Pinnacle · aggiornato alle " + agg + " · " + n + (n === 1 ? " partita" : " partite"));
+    html += '<div class="filtri"><div class="riga-chip nascosto-scroll">';
+    html += '<button class="chip-giorno' + (stato.pGiorno === "tutti" ? " attivo" : "") +
+            '" data-pgiorno="tutti"><span class="su">Tutti</span><span class="giu">' + giorni.length + " gg</span></button>";
+    giorni.forEach(function (k) {
+      var d = daChiave(k);
+      html += '<button class="chip-giorno' + (stato.pGiorno === k ? " attivo" : "") + '" data-pgiorno="' + k +
+              '"><span class="su">' + (relativo(k) || GIORNI[d.getDay()]) + '</span><span class="giu">' + d.getDate() + "</span></button>";
+    });
+    html += '</div><div class="riga-chip nascosto-scroll">';
+    html += '<button class="chip leggero' + (stato.pLega === "tutte" ? " attivo" : "") + '" data-plega="tutte">Tutti</button>';
+    leghe.forEach(function (c) {
+      html += '<button class="chip leggero' + (stato.pLega === c ? " attivo" : "") + '" data-plega="' + esc(c) + '">' +
+              esc(etichetta(c)) + "</button>";
+    });
+    html += "</div></div>" + '<div class="corpo">';
+    if (!filtrate.length) {
+      html += '<div class="vuoto"><h3>Nessuna partita</h3>Con questi filtri non ci sono partite con le quote di Pinnacle.' +
+              '<br><button data-pazzera="1">Mostra tutto</button></div>';
+    } else {
+      html += '<p class="nota">Percentuali dalle quote di Pinnacle senza margine. Sotto, come sono finite le partite del passato con quote simili.</p>';
+    }
+    gruppi.forEach(function (g) {
+      html += '<section class="gruppo"><div class="gruppo-testa"><h2>' + esc(titoloGiorno(g.k)) + "</h2><span>" +
+              g.partite.length + (g.partite.length === 1 ? " partita" : " partite") + "</span></div>";
+      g.partite.forEach(function (m) {
+        var p = tre(m.pin);
+        var max = Math.max(p["1"], p["X"], p["2"]);
+        var s = m.simili;
+        var r = m.risultato;
+        html += '<a class="partita carta" href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
+          '<div class="riga"><div class="ora"><b>' + oraDi(data(m.inizio)) + "</b><span>" + esc(etichetta(m.campionato)) + "</span></div>" +
+          '<div class="etichette">' + (r ? '<span class="badge uff">FINITA ' + r[0] + "-" + r[1] + "</span>" : "") +
+          (m.value_bet ? '<span class="tag-valore">VALUE BET</span>' : "") + "</div></div>" +
+          '<div class="riga"><div class="squadre"><span>' + esc(m.casa) + "</span><span>" + esc(m.fuori) + "</span></div>" +
+          '<div class="pillole">' + ["1", "X", "2"].map(function (k) {
+            return '<div class="pillola' + (p[k] === max ? " forte" : "") + '"><small>' + k + "</small><b>" + pct(p[k]) + "</b></div>";
+          }).join("") + "</div></div>" + barra3(p) +
+          (s ? '<div class="pal-passato">Passato: 1 <b>' + pct(s["1"]) + "</b> · X <b>" + pct(s["X"]) + "</b> · 2 <b>" + pct(s["2"]) +
+               "</b> · Over 2,5 <b>" + pct(s.over25) + "</b></div>" : "") + "</a>";
+      });
+      html += "</section>";
+    });
+    return html + "</div>";
+  }
+
+  function vistaPalPartita(id) {
+    var m = null;
+    (stato.pal.partite || []).forEach(function (x) { if (x.id === id) m = x; });
+    var indietro = '<a class="indietro" href="#/palinsesto">' + icona("sinistra") + "Palinsesto</a>";
+    if (!m) return indietro + '<div class="vuoto"><h3>Partita non trovata</h3>Forse è già passata o Pinnacle non la quota più.</div>';
+    var d = data(m.inizio), s = m.simili, r = m.risultato, pin = m.pin;
+    var n = nomeLega(m.campionato), b = bandiera(n.paese);
+    var html = indietro + testa(m.casa + " – " + m.fuori,
+      esc((b ? b + " " : "") + n.nome + (n.paese && !b ? " · " + n.paese : "")) + " · " + esc(dataBreve(d)) + " " + oraDi(d));
+    html += '<div class="corpo">';
+    if (r) {
+      html += '<section class="riquadro carta"><span class="etichetta">Finita</span><div class="verdetto">' + r[0] + " – " + r[1] + "</div>" +
+        (r[2] != null ? '<p class="testo fioco">Primo tempo ' + r[2] + " – " + r[3] + "</p>" : "") + "</section>";
+    }
+    if (m.value_bet) {
+      html += '<a class="link-gol carta" href="#/valuebet"><span><b>Value bet: ' + esc(m.value_bet) + "</b>" +
+              "<small>Trovata dalla prova sulla carta: dettagli nella pagina Value bet</small></span>" + icona("destra", "freccia") + "</a>";
+    }
+    html += '<section class="riquadro carta"><h2 class="titoletto">Pinnacle, senza margine</h2>' +
+      tessere([{ n: "1", p: pin["1"] }, { n: "X", p: pin["X"] }, { n: "2", p: pin["2"] }], true) +
+      (pin.over25 != null ? coppia("Over 2,5", pin.over25, "Under 2,5", 1 - pin.over25, true) : "") +
+      '<p class="testo fioco">Quote di Pinnacle: ' + quota(pin.q1) + " · " + quota(pin.qX) + " · " + quota(pin.q2) +
+      (pin.qover ? " · Over 2,5 " + quota(pin.qover) + " · Under " + quota(pin.qunder) : "") +
+      ". Sotto ogni percentuale la quota giusta. Ultima lettura " + oraDi(data(pin.ora)) + " del " + dataBreve(data(pin.ora)) +
+      (pin.vecchia ? " (quota ferma da più di 20 minuti)" : "") + ".</p></section>";
+    if (!s) return html + '<p class="nota">Per questa partita non ci sono abbastanza partite simili nel passato.</p></div>';
+    function riga(nome, a, bb) {
+      var diff = a != null && bb != null ? bb - a : null;
+      return '<span class="c nome">' + nome + '</span><span class="c dx">' + (a != null ? pct(a) : "–") +
+        '</span><span class="c dx forte">' + pct(bb) + '</span><span class="c dx' +
+        (diff != null && Math.abs(diff) >= 0.03 ? (diff > 0 ? " turchese" : " arancio") : "") + '">' +
+        (diff != null ? segno(diff) : "–") + "</span>";
+    }
+    html += '<section class="riquadro carta"><h2 class="titoletto">Nel passato, con quote come queste</h2>' +
+      '<p class="testo fioco">' + String(s.n).replace(/\B(?=(\d{3})+(?!\d))/g, ".") +
+      " partite del passato con quote di Pinnacle simili (" + esc(s.quote) + ", in media a " + pct(s.distanza, 1).replace("%", "") +
+      " punti di distanza): quante volte è uscito ogni esito.</p>" +
+      '<div class="tabella"><span class="ti">Esito</span><span class="ti dx">Pinnacle</span><span class="ti dx">Passato</span><span class="ti dx">Diff.</span>' +
+      riga(esc(m.casa) + " vince (1)", pin["1"], s["1"]) + riga("Pareggio (X)", pin["X"], s["X"]) +
+      riga(esc(m.fuori) + " vince (2)", pin["2"], s["2"]) +
+      riga("Over 2,5", pin.over25, s.over25) + "</div>" +
+      '<div class="tabella"><span class="ti">Solo dal passato</span><span class="ti dx"></span><span class="ti dx">Passato</span><span class="ti dx">Quota</span>';
+    function sola(nome, v) {
+      if (v == null) return "";
+      return '<span class="c nome">' + nome + '</span><span class="c dx"></span><span class="c dx forte">' + pct(v) +
+        '</span><span class="c dx">' + quota(1 / Math.max(v, 0.001)) + "</span>";
+    }
+    html += sola("Over 1,5", s.over15) + sola("Over 3,5", s.over35) + sola("Gol (segnano tutte e due)", s.gol) +
+      sola("1° tempo: 1", s.pt1) + sola("1° tempo: X", s.ptX) + sola("1° tempo: 2", s.pt2) +
+      sola("1° tempo: Over 0,5", s.pt_over05) + sola("1° tempo: Over 1,5", s.pt_over15) +
+      (s.esatti || []).map(function (e) { return sola("Risultato esatto " + esc(e[0]), e[1]); }).join("") + "</div>" +
+      '<p class="testo fioco">Prova sull\'archivio (38.000 partite, 8/12/2026): le partite simili danno quasi le stesse ' +
+      "probabilità di Pinnacle, ma non la battono su 1X2 e Over 2,5. Servono da confronto e per i mercati che qui Pinnacle non dà. " +
+      "Le differenze di 1-3 punti sono quasi sempre caso.</p></section>";
+    return html + "</div>";
+  }
+
+  // ---------------------------------------------------------------
+  //  VALUE BET (v26.5): le giocate trovate dalla prova sulla carta
+  //  (~/prova-quote), con risultato e CLV (valuebet.json)
+  // ---------------------------------------------------------------
+  function vistaValueBet() {
+    var vb = stato.vb;
+    if (!vb) return testa("Value bet", "") + senzaPalinsesto();
+    var gg = vb.giocate || [];
+    var chiuse = gg.filter(function (g) { return g.guadagno != null; });
+    var conClv = gg.filter(function (g) { return g.clv != null; });
+    var guad = chiuse.reduce(function (a, g) { return a + g.guadagno; }, 0);
+    var clv = conClv.length ? conClv.reduce(function (a, g) { return a + g.clv; }, 0) / conClv.length : null;
+    var html = testa("Value bet", "Prova sulla carta · " + gg.length + (gg.length === 1 ? " giocata" : " giocate"));
+    html += '<div class="corpo"><section class="riquadro carta"><div class="soldi-testa"><div><span class="etichetta">Con ' +
+      euroTondo(vb.puntata || 10) + " a giocata</span>" +
+      '<div class="soldi">' + euro(guad, true) + "</div></div><div class=\"soldi-ieri\">" + chiuse.length + " chiuse, vinte " +
+      chiuse.filter(function (g) { return g.vinta; }).length + "</div></div>" +
+      '<p class="testo">Contro l\'ultima quota di Pinnacle prima del via (CLV): <b>' + (clv == null ? "–" : pctSegno(clv)) + "</b> in media" +
+      (conClv.length ? " su " + conClv.length : "") + ". È il segnale che conta: il guadagno con poche giocate è quasi tutto caso.</p>" +
+      '<p class="testo fioco">Regole: il miglior sito italiano paga dal 5% al 15% sopra il prezzo giusto di Pinnacle, ' +
+      "probabilità almeno 20%, entro 8 ore dal via, solo 1, X e Over 2,5. Verdetto dopo 100 giocate controllate.</p></section>";
+    if (!gg.length) {
+      html += '<div class="vuoto piccolo">Nessuna value bet trovata per ora. La ricerca gira più volte al giorno.</div>';
+    }
+    gg.forEach(function (g) {
+      var d = data(g.inizio);
+      var esito = g.annullata ? '<span class="badge">ANNULLATA</span>' :
+        g.guadagno != null ? '<span class="badge' + (g.vinta ? " uff" : "") + '">' + (g.vinta ? "VINTA " : "PERSA ") + esc(g.risultato) + "</span>" :
+        d.getTime() > Date.now() ? '<span class="tag-valore">DA GIOCARE</span>' : '<span class="badge">IN CORSO</span>';
+      html += '<section class="riquadro carta"><div class="riga"><div class="ora"><b>' + esc(dataBreve(d)) + " " + oraDi(d) +
+        "</b><span>" + esc(g.campionato) + "</span></div><div class=\"etichette\">" + esito + "</div></div>" +
+        '<div class="verdetto nome-partita">' + esc(g.partita) + "</div>" +
+        '<div class="tabella"><span class="ti">Giocata</span><span class="ti dx">Quota</span><span class="ti dx">Giusta</span><span class="ti dx">Vant.</span>' +
+        '<span class="c nome">' + esc(g.giocata) + " su " + esc(g.sito) + '</span><span class="c dx forte">' + quota(g.quota) +
+        '</span><span class="c dx">' + quota(g.p_pinnacle ? 1 / g.p_pinnacle : null) + '</span><span class="c dx turchese">' +
+        pctSegno(g.vantaggio_pinnacle) + "</span></div>" +
+        '<p class="testo fioco">Trovata alle ' + oraDi(data(g.trovata)) + " del " + dataBreve(data(g.trovata)) +
+        (g.dopo_10_minuti != null ? " · dopo 10 minuti il sito pagava " + quota(g.dopo_10_minuti) : "") +
+        (g.clv != null ? " · CLV " + pctSegno(g.clv) : "") +
+        (g.guadagno != null ? " · " + euro(g.guadagno, true) : "") + "</p></section>";
+    });
+    return html + "</div>";
+  }
+
+  // ---------------------------------------------------------------
   //  disegno e navigazione
   // ---------------------------------------------------------------
   function sostituisci(hash) {
@@ -2003,7 +2202,15 @@
     else if (h === "#/verifica") { stato.risultati = "modello"; h = sostituisci("#/risultati"); }
 
     var vista = "partite", html;
-    if (h.indexOf("#/partita/") === 0) {
+    // v26.5: si apre sul Palinsesto; Partite, Live, Giocate e Risultati sono
+    // fuori dalla barra (sistema in pausa) ma i loro indirizzi funzionano ancora
+    if (h === "#/" || h === "#" || h === "#/palinsesto") {
+      vista = "palinsesto"; html = stato.pal ? vistaPalinsesto() : senzaPalinsesto();
+    } else if (h.indexOf("#/palinsesto/") === 0) {
+      vista = "palinsesto"; html = stato.pal ? vistaPalPartita(decodeURIComponent(h.slice(13))) : senzaPalinsesto();
+    } else if (h === "#/valuebet") {
+      vista = "valuebet"; html = vistaValueBet();
+    } else if (h.indexOf("#/partita/") === 0) {
       vista = "partite"; html = stato.dati ? vistaDettaglio(decodeURIComponent(h.slice(10))) : senzaDati();
     } else if (h === "#/live" || h === "#/live/analisi") {
       // v22.3: Live e' solo l'analisi dell'intervallo (giocate di valore tolte)
@@ -2055,6 +2262,9 @@
       stato.mercati[g] = !stato.mercati[g];
       ridisegnaFermo();          // si riapre dove si era rimasti
     }
+    else if (el.hasAttribute("data-pgiorno")) { stato.pGiorno = el.getAttribute("data-pgiorno"); disegna(); }
+    else if (el.hasAttribute("data-plega")) { stato.pLega = el.getAttribute("data-plega"); disegna(); }
+    else if (el.hasAttribute("data-pazzera")) { stato.pGiorno = "tutti"; stato.pLega = "tutte"; disegna(); }
     else if (el.hasAttribute("data-azzera")) { stato.giorno = "tutti"; stato.lega = "tutte"; disegna(); }
     else if (el.hasAttribute("data-ricarica")) { carica(); }
     else if (el.hasAttribute("data-campana")) { gestisciCampana(); }
@@ -2091,7 +2301,28 @@
       });
   }
 
+  // v26.5: palinsesto e value bet, ognuno per conto suo come valore.json
+  function caricaJson(nome, campo) {
+    return fetch(nome + "?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { stato[campo] = d; })
+      .catch(function () {
+        if (typeof caches === "undefined") return;
+        return caches.match(nome).then(function (r) {
+          if (r) return r.json().then(function (d) { stato[campo] = d; });
+        });
+      })
+      .catch(function () {});
+  }
+  function caricaPalinsesto() {
+    Promise.all([caricaJson("palinsesto.json", "pal"), caricaJson("valuebet.json", "vb")]).then(function () {
+      stato.palCaricato = true;
+      ridisegnaFermo();
+    });
+  }
+
   function carica() {
+    caricaPalinsesto();
     caricaValore();
     return fetch("app.json?t=" + Date.now(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })

@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="stile.css?v=26.4">
+<link rel="stylesheet" href="stile.css?v=26.5">
 </head>
 <body>
 <main id="schermo" aria-live="polite">
@@ -23,24 +23,18 @@
 </main>
 
 <nav id="barra" aria-label="Sezioni">
-  <a href="#/partite" data-vista="partite">
+  <a href="#/palinsesto" data-vista="palinsesto">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"></rect><path d="M3 9.5h18M8 2.5v4M16 2.5v4"></path></svg>
-    <span>Partite</span>
+    <span>Palinsesto</span>
   </a>
-  <a href="#/live" data-vista="live">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"></circle><path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5.2 5.2a9.6 9.6 0 0 0 0 13.6M18.8 5.2a9.6 9.6 0 0 1 0 13.6"></path></svg>
-    <span>Live</span>
-  </a>
-  <a href="#/giocate" data-vista="giocate">
+  <a href="#/valuebet" data-vista="valuebet">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"></path><path d="M14 6v12" stroke-dasharray="2 2.5"></path></svg>
-    <span>Giocate</span>
+    <span>Value bet</span>
   </a>
-  <a href="#/risultati" data-vista="risultati">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M11 20V5M17 20v-6M3 20h18"></path></svg>
-    <span>Risultati</span>
-  </a>
+  <!-- v26.5: Partite, Live, Giocate e Risultati tolti dalla barra (sistema in pausa); gli indirizzi #/partite,
+       #/live, #/giocate e #/risultati funzionano ancora -->
 </nav>
 
-<script src="app.js?v=26.4"></script>
+<script src="app.js?v=26.5"></script>
 </body>
 </html>

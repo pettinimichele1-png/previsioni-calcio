@@ -474,3 +474,9 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .gp-gol { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
 .gp-gol b { font-family: var(--titolo); font-size: 20px; font-weight: 800; line-height: 1; }
 .gp-gol small { font-size: 11px; color: var(--testo3); text-align: right; }
+
+/* v26.5: palinsesto (partite simili del passato) e value bet */
+.pal-passato { font-size: 12px; color: var(--testo3); line-height: 1.4; }
+.pal-passato b { color: var(--testo2); font-weight: 700; }
+.corpo .link-gol { margin: 0; }
+.verdetto.nome-partita { font-size: 20px; text-transform: none; }
