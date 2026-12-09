@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "27.7";
+  var VERSIONE_APP = "27.8";
 
   var stato = {
     dati: null,
@@ -2251,7 +2251,8 @@
     html += '<div class="corpo"><h2 class="titoletto">Segnali con notifica</h2>' +
       '<section class="riquadro carta">' + vbConti(ss, mie) +
       '<p class="testo fioco">Regole: Sisal, Eurobet, Betflag, bwin o William Hill pagano almeno il 7% sopra il prezzo giusto di Pinnacle, ' +
-      "quota fino a 3,00, partita fra 15 minuti e 8 ore; 1X2, Under/Over 2,5, Gol/NoGol. Arriva la notifica: gioca solo " +
+      "quota fino a 3,00, partita fra 15 minuti e 8 ore; 1X2, Under/Over 2,5, Gol/NoGol. Dalla v27.8 il sito deve pagare anche più " +
+      "della media degli altri bookmaker, e se la sua quota è appena salita di colpo (più del 5%) si aspetta il giro dopo. Arriva la notifica: gioca solo " +
       "se il sito paga ancora almeno la quota minima.</p></section>";
     if (!ss.length) html += '<div class="vuoto piccolo">Nessun segnale per ora. La ricerca gira ogni 10 minuti dalle 10 alle 23.</div>';
     ss.forEach(function (g) {
@@ -2261,7 +2262,8 @@
     });
     html += '<h2 class="titoletto">Prova sulla carta</h2><section class="riquadro carta">' + vbConti(gg, mie) +
       '<p class="testo fioco">Regole: il miglior sito italiano paga dal 5% al 15% sopra il prezzo giusto di Pinnacle, ' +
-      "probabilità almeno 20%, entro 8 ore dal via, solo 1, X e Over 2,5. Verdetto dopo 100 giocate controllate.</p></section>";
+      "probabilità almeno 20%, entro 8 ore dal via, solo 1, X e Over 2,5; dalla v27.8 anche sopra la media degli altri bookmaker " +
+      "e senza quote appena salite di colpo. Verdetto dopo 100 giocate controllate.</p></section>";
     if (!gg.length) {
       html += '<div class="vuoto piccolo">Nessuna value bet trovata per ora. La ricerca gira più volte al giorno.</div>';
     }
