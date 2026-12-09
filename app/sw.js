@@ -5,8 +5,8 @@
  * e in index.html il numero dopo "?v=" di app.js e stile.css: cosi' il
  * telefono non puo' tenersi la copia vecchia nella sua memoria.
  */
-const VERSIONE = "previsioni-27.8";
-const GUSCIO = ["./", "./index.html", "./stile.css?v=27.8", "./app.js?v=27.8",
+const VERSIONE = "previsioni-27.9";
+const GUSCIO = ["./", "./index.html", "./stile.css?v=27.9", "./app.js?v=27.9",
                 "./manifest.webmanifest", "./icona-180.png",
                 "./icona-192.png", "./icona-512.png"];
 
@@ -39,7 +39,7 @@ self.addEventListener("fetch", (e) => {
   }
 
   // le giocate di valore (valore.py), il palinsesto e le value bet (v26.5): come i dati, prima la rete
-  const nomeJson = ["valore.json", "palinsesto.json", "valuebet.json"].find((n) => url.pathname.endsWith("/" + n));
+  const nomeJson = ["valore.json", "palinsesto.json", "valuebet.json", "movimenti.json"].find((n) => url.pathname.endsWith("/" + n));
   if (nomeJson) {
     e.respondWith(
       fetch(e.request).then((r) => {

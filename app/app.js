@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "27.8";
+  var VERSIONE_APP = "27.9";
 
   var stato = {
     dati: null,
@@ -34,6 +34,7 @@
     pal: null,                 // palinsesto.json (v26.5): partite con Pinnacle e stessa quota nel passato (v26.6)
     palCaricato: false,
     vb: null,                  // valuebet.json (v26.5): giocate della prova sulla carta
+    mov: null,                 // movimenti.json (v27.9): movimenti forti di Pinnacle prima del via
     pGiorno: null,             // palinsesto: giorno scelto (all'inizio il primo)
     pLega: "tutte",            // palinsesto: campionato scelto
     pMercato: "tutti",         // palinsesto (v27.5): mercato del filtro sulla probabilità
@@ -2282,6 +2283,60 @@
     return hash;
   }
 
+  // ---------------------------------------------------------------
+  //  MOVIMENTI (v27.9, richiesta dell'utente dopo Al-Rayyan - Al-Taawoun):
+  //  partite in cui Pinnacle si e' spostato di almeno 8 punti di probabilita' nelle 8 ore prima del via
+  //  (movimenti.json, da ~/archivio_quote/movimenti.py); la notifica apre qui
+  // ---------------------------------------------------------------
+  function movScheda(m) {
+    var d = data(m.inizio), n = nomeLega(m.campionato), b = bandiera(n.paese);
+    var lega = b ? b + " " + n.nome : (n.paese ? n.nome + " · " + n.paese : n.nome);
+    var su = m.punti > 0;
+    var punti = Math.round(Math.abs(m.punti) * 100);
+    var stato_ = m.risultato ? '<span class="badge uff">FINITA ' + m.risultato[0] + "-" + m.risultato[1] + "</span>" :
+      m.iniziata || d.getTime() <= Date.now() ? '<span class="badge">IN CORSO</span>' : "";
+    var adesso = ["HOME", "DRAW", "AWAY", "OVER", "UNDER", "YES", "NO"].filter(function (k) { return m.esiti && m.esiti[k]; })
+      .map(function (k) {
+        var nomi = { HOME: "1", DRAW: "X", AWAY: "2", OVER: "Over", UNDER: "Under", YES: "Gol", NO: "NoGol" };
+        return nomi[k] + " <b>" + quota(m.esiti[k][0]) + "</b>";
+      }).join(" · ");
+    var ultimaOra = Math.round(m.punti_ultima_ora * 100);
+    return '<section class="riquadro carta"><div class="riga"><div class="ora"><b>' + esc(dataBreve(d)) + " " + oraDi(d) +
+      "</b><span>" + esc(lega) + '</span></div><div class="etichette">' + stato_ + "</div></div>" +
+      '<div class="verdetto nome-partita">' + esc(m.casa) + " – " + esc(m.fuori) + "</div>" +
+      '<div class="mov-riga"><div><small>' + esc(m.nome_mercato) + "</small><b>" + esc(m.giocata) + "</b></div>" +
+      '<div class="mov-quote"><span>' + quota(m.q_prima) + '</span><span class="mov-freccia">→</span><b>' + quota(m.q_ora) +
+      "</b></div>" + '<div class="mov-punti ' + (su ? "turchese" : "arancio") + '"><b>' + (su ? "+" : "−") + punti +
+      "</b><small>punti</small></div></div>" +
+      '<p class="testo fioco">Probabilità ' + pct(m.p_prima) + " → <b>" + pct(m.p_ora) + "</b> " +
+      (su ? "(Pinnacle la crede più probabile)" : "(Pinnacle la crede meno probabile)") +
+      ". Dalle " + oraDi(data(m.da)) + ", soglia superata alle " + oraDi(data(m.superata)) +
+      (ultimaOra ? "; nell'ultima ora " + (ultimaOra > 0 ? "+" : "−") + Math.abs(ultimaOra) + " punti" : "") + ".</p>" +
+      '<p class="testo fioco">Pinnacle adesso (' + oraDi(data(m.letta)) + "): " + adesso +
+      (m.q_sito ? "<br>Miglior sito italiano su " + esc(m.giocata) + ": <b>" + quota(m.q_sito) + "</b> su " + esc(m.sito) +
+        " (" + pctSegno(m.v_sito) + " sul giusto)" : "") + "</p></section>";
+  }
+  function vistaMovimenti() {
+    var mv = stato.mov;
+    if (!mv) return testa("Movimenti", "") + senzaPalinsesto();
+    var tutte = mv.partite || [];
+    var prossime = tutte.filter(function (m) { return !m.iniziata && data(m.inizio).getTime() > Date.now(); });
+    var giocate = tutte.filter(function (m) { return prossime.indexOf(m) < 0; });
+    var html = testa("Movimenti", prossime.length + (prossime.length === 1 ? " partita in arrivo" : " partite in arrivo") +
+                     " · " + giocate.length + " già iniziate oggi");
+    html += '<div class="corpo"><p class="testo fioco">Partite in cui Pinnacle ha spostato la probabilità di un esito di almeno ' +
+      Math.round((mv.soglia || 0.08) * 100) + " punti nelle 8 ore prima del via (1X2, Under/Over 2,5, Gol/NoGol): " +
+      "di solito una notizia, come formazioni o assenze. Arriva una notifica per partita e mercato, dalle 10 alle 23.</p>";
+    html += '<h2 class="titoletto">In arrivo</h2>';
+    if (!prossime.length) html += '<div class="vuoto piccolo">Nessun movimento forte per ora.</div>';
+    prossime.forEach(function (m) { html += movScheda(m); });
+    if (giocate.length) {
+      html += '<h2 class="titoletto">Già iniziate oggi</h2>';
+      giocate.forEach(function (m) { html += movScheda(m); });
+    }
+    return html + "</div>";
+  }
+
   function disegna() {
     var h = location.hash || "#/";
     // indirizzi delle versioni prima della 18, anche dentro le notifiche
@@ -2298,6 +2353,8 @@
       vista = "palinsesto"; html = stato.pal ? vistaPalPartita(decodeURIComponent(h.slice(13))) : senzaPalinsesto();
     } else if (h === "#/valuebet") {
       vista = "valuebet"; html = vistaValueBet();
+    } else if (h === "#/movimenti") {
+      vista = "movimenti"; html = vistaMovimenti();
     } else if (h.indexOf("#/partita/") === 0) {
       vista = "partite"; html = stato.dati ? vistaDettaglio(decodeURIComponent(h.slice(10))) : senzaDati();
     } else if (h === "#/live" || h === "#/live/analisi") {
@@ -2409,7 +2466,8 @@
       .catch(function () {});
   }
   function caricaPalinsesto() {
-    Promise.all([caricaJson("palinsesto.json", "pal"), caricaJson("valuebet.json", "vb")]).then(function () {
+    Promise.all([caricaJson("palinsesto.json", "pal"), caricaJson("valuebet.json", "vb"),
+                 caricaJson("movimenti.json", "mov")]).then(function () {
       stato.palCaricato = true;
       ridisegnaFermo();
     });
