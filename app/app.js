@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "27.3";
+  var VERSIONE_APP = "27.4";
 
   var stato = {
     dati: null,
@@ -2153,7 +2153,7 @@
   //  VALUE BET (v26.5): le giocate trovate dalla prova sulla carta
   //  (~/prova-quote), con risultato e CLV (valuebet.json)
   //  v27.0: in cima i segnali con notifica (~/segnali: Sisal, Eurobet,
-  //  Betflag almeno 7% sopra Pinnacle, quota fino a 3; dalla v27.3 fino a
+  //  Betflag, dalla v27.4 anche bwin e William Hill, almeno 7% sopra Pinnacle, quota fino a 3; dalla v27.3 fino a
   //  8 ore prima del via), conteggi senza euro
   //  (la puntata la decide l'utente) e il tasto "L'ho giocata"
   // ---------------------------------------------------------------
@@ -2218,7 +2218,7 @@
                      gg.length + " nella prova sulla carta");
     html += '<div class="corpo"><h2 class="titoletto">Segnali con notifica</h2>' +
       '<section class="riquadro carta">' + vbConti(ss, mie) +
-      '<p class="testo fioco">Regole: Sisal, Eurobet o Betflag pagano almeno il 7% sopra il prezzo giusto di Pinnacle, ' +
+      '<p class="testo fioco">Regole: Sisal, Eurobet, Betflag, bwin o William Hill pagano almeno il 7% sopra il prezzo giusto di Pinnacle, ' +
       "quota fino a 3,00, partita fra 15 minuti e 8 ore; 1X2, Under/Over 2,5, Gol/NoGol. Arriva la notifica: gioca solo " +
       "se il sito paga ancora almeno la quota minima.</p></section>";
     if (!ss.length) html += '<div class="vuoto piccolo">Nessun segnale per ora. La ricerca gira ogni 10 minuti dalle 10 alle 23.</div>';
