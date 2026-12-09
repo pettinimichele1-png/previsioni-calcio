@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "27.2";
+  var VERSIONE_APP = "27.3";
 
   var stato = {
     dati: null,
@@ -2152,8 +2152,9 @@
   // ---------------------------------------------------------------
   //  VALUE BET (v26.5): le giocate trovate dalla prova sulla carta
   //  (~/prova-quote), con risultato e CLV (valuebet.json)
-  //  v27.0: in cima i segnali dell'ultima ora (~/segnali: Sisal, Eurobet,
-  //  Betflag almeno 7% sopra Pinnacle, quota fino a 3), conteggi senza euro
+  //  v27.0: in cima i segnali con notifica (~/segnali: Sisal, Eurobet,
+  //  Betflag almeno 7% sopra Pinnacle, quota fino a 3; dalla v27.3 fino a
+  //  8 ore prima del via), conteggi senza euro
   //  (la puntata la decide l'utente) e il tasto "L'ho giocata"
   // ---------------------------------------------------------------
   // le giocate segnate restano solo in questo telefono
@@ -2215,15 +2216,16 @@
     var gg = vb.giocate || [], ss = vb.segnali || [];
     var html = testa("Value bet", ss.length + (ss.length === 1 ? " segnale" : " segnali") + " · " +
                      gg.length + " nella prova sulla carta");
-    html += '<div class="corpo"><h2 class="titoletto">Segnali dell\'ultima ora</h2>' +
+    html += '<div class="corpo"><h2 class="titoletto">Segnali con notifica</h2>' +
       '<section class="riquadro carta">' + vbConti(ss, mie) +
       '<p class="testo fioco">Regole: Sisal, Eurobet o Betflag pagano almeno il 7% sopra il prezzo giusto di Pinnacle, ' +
-      "quota fino a 3,00, partita fra 15 e 70 minuti; 1X2, Under/Over 2,5, Gol/NoGol. Arriva la notifica: gioca solo " +
+      "quota fino a 3,00, partita fra 15 minuti e 8 ore; 1X2, Under/Over 2,5, Gol/NoGol. Arriva la notifica: gioca solo " +
       "se il sito paga ancora almeno la quota minima.</p></section>";
     if (!ss.length) html += '<div class="vuoto piccolo">Nessun segnale per ora. La ricerca gira ogni 10 minuti dalle 10 alle 23.</div>';
     ss.forEach(function (g) {
-      html += vbScheda(g, mie, g.vantaggio, "Trovata alle " + oraDi(data(g.trovato)) + ", " + g.minuti_al_via +
-        " minuti prima del via · gioca solo da <b>" + quota(g.quota_minima) + "</b> in su");
+      var prima = g.minuti_al_via < 90 ? g.minuti_al_via + " minuti" : Math.round(g.minuti_al_via / 60) + " ore";
+      html += vbScheda(g, mie, g.vantaggio, "Trovata alle " + oraDi(data(g.trovato)) + ", " + prima +
+        " prima del via · gioca solo da <b>" + quota(g.quota_minima) + "</b> in su");
     });
     html += '<h2 class="titoletto">Prova sulla carta</h2><section class="riquadro carta">' + vbConti(gg, mie) +
       '<p class="testo fioco">Regole: il miglior sito italiano paga dal 5% al 15% sopra il prezzo giusto di Pinnacle, ' +
