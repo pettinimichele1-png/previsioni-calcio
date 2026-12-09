@@ -504,3 +504,14 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .mov-freccia { color: var(--testo3); }
 .mov-punti { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
 .mov-punti b { font-size: 24px; }
+
+/* Palinsesto (v28.2): filtri in menu a tendina, fissi in alto, e fasce orarie */
+.filtri.tendine { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 8px 16px 10px 16px; }
+.tendina { grid-column: span 2; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tendina.larga { grid-column: span 6; }
+.tendina:nth-last-child(-n+2) { grid-column: span 3; }
+.tendina span { font-size: 10px; font-weight: 700; color: var(--testo3); text-transform: uppercase; letter-spacing: .06em; }
+.tendina select { width: 100%; min-width: 0; height: 36px; padding: 0 26px 0 10px; border-radius: 10px; border: 1px solid var(--bordo);
+  background: var(--carta2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9.5l6 6 6-6' fill='none' stroke='%23A3ADBB' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 8px center / 14px;
+  color: var(--testo); font: 600 13px var(--corpo); -webkit-appearance: none; appearance: none; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.fascia-ora { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 2px -2px 2px; font-size: 11px; font-weight: 700; color: var(--testo3); text-transform: uppercase; letter-spacing: .06em; }

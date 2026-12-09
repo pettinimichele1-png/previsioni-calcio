@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "28.1";
+  var VERSIONE_APP = "28.2";
 
   var stato = {
     dati: null,
@@ -39,7 +39,8 @@
     pLega: "tutte",            // palinsesto: campionato scelto
     pMercato: "tutti",         // palinsesto (v27.5): mercato del filtro sulla probabilità
     pFascia: "tutte",          // palinsesto (v27.5): fascia di probabilità
-    pOrdine: "ora"             // palinsesto (v27.5): "ora" o "prob"
+    pOrdine: "ora",            // palinsesto (v27.5): "ora" o "prob"
+    pOra: "tutte"              // palinsesto (v28.2): fascia oraria
   };
 
   var schermo = document.getElementById("schermo");
@@ -150,10 +151,28 @@
     "india": "IN", "iran": "IR", "kazakhstan": "KZ", "belarus": "BY", "lithuania": "LT",
     "latvia": "LV", "estonia": "EE", "bosnia": "BA", "north macedonia": "MK", "albania": "AL",
     "georgia": "GE", "armenia": "AM", "azerbaijan": "AZ", "moldova": "MD", "montenegro": "ME",
-    "costa rica": "CR", "wales": "#gbwls", "scotland": "#gbsct", "england": "#gbeng"
+    "costa rica": "CR", "wales": "#gbwls", "scotland": "#gbsct", "england": "#gbeng",
+    // v28.2: paesi del palinsesto di Pinnacle
+    "indonesia": "ID", "thailand": "TH", "uae": "AE", "tunisia": "TN", "uganda": "UG", "san marino": "SM",
+    "chinese taipei": "TW", "taiwan": "TW", "lebanon": "LB", "botswana": "BW", "guatemala": "GT", "luxembourg": "LU",
+    "uzbekistan": "UZ", "maldives": "MV", "south africa": "ZA", "algeria": "DZ", "egipt": "EG", "libya": "LY",
+    "bosnia and herzegovina": "BA", "vietnam": "VN", "malaysia": "MY", "singapore": "SG", "jordan": "JO",
+    "kuwait": "KW", "bahrain": "BH", "oman": "OM", "iraq": "IQ", "syria": "SY", "nigeria": "NG", "ghana": "GH",
+    "kenya": "KE", "tanzania": "TZ", "zambia": "ZM", "zimbabwe": "ZW", "ethiopia": "ET", "rwanda": "RW",
+    "senegal": "SN", "ivory coast": "CI", "cameroon": "CM", "angola": "AO", "honduras": "HN", "el salvador": "SV",
+    "nicaragua": "NI", "panama": "PA", "jamaica": "JM", "trinidad and tobago": "TT", "dominican republic": "DO",
+    "cuba": "CU", "haiti": "HT", "hong kong": "HK", "philippines": "PH", "myanmar": "MM", "cambodia": "KH",
+    "nepal": "NP", "bangladesh": "BD", "pakistan": "PK", "mongolia": "MN", "kyrgyzstan": "KG",
+    "tajikistan": "TJ", "turkmenistan": "TM", "new zealand": "NZ", "malta": "MT", "faroe islands": "FO",
+    "andorra": "AD", "gibraltar": "GI", "korea": "KR"
   };
+  // competizioni fra paesi diversi: il globo
+  var MONDO = { "world": 1, "uefa": 1, "asia": 1, "europe": 1, "africa": 1, "conmebol": 1, "concacaf": 1,
+                "international": 1, "south america": 1, "north america": 1 };
   function bandiera(paese) {
-    var codice = ISO[String(paese || "").toLowerCase().replace(/[-_]/g, " ").trim()];
+    var chiave = String(paese || "").toLowerCase().replace(/[-_]/g, " ").trim();
+    if (MONDO[chiave]) return String.fromCodePoint(0x1F30D);
+    var codice = ISO[chiave];
     if (!codice) return "";
     if (codice.charAt(0) === "#") {
       var punti = [0x1F3F4];
@@ -2015,6 +2034,32 @@
   var P_MERCATI = [["tutti", "Tutti i mercati"], ["1x2", "1X2"], ["dc", "Doppia chance"], ["ou", "Under/Over"],
                    ["gng", "Gol/NoGol"], ["pt", "Primo tempo"]];
   var P_FASCE = [["tutte", "Tutte"], ["50", "50–60%"], ["60", "60–70%"], ["70", "70–80%"], ["80", "80–90%"], ["90", "90%+"]];
+  // v28.2: fasce orarie (ora italiana), per il filtro e per dividere l'elenco
+  var P_ORE = [["tutte", "Tutte le ore"], ["notte", "Notte (0–6)"], ["mattina", "Mattina (6–12)"],
+               ["pomeriggio", "Pomeriggio (12–18)"], ["sera", "Sera (18–24)"]];
+  function fasciaOra(d) {
+    var h = d.getHours();
+    return h < 6 ? "notte" : h < 12 ? "mattina" : h < 18 ? "pomeriggio" : "sera";
+  }
+  function nomeFasciaOra(k) {
+    for (var i = 0; i < P_ORE.length; i++) if (P_ORE[i][0] === k) return P_ORE[i][1];
+    return k;
+  }
+  // un menu a tendina dei filtri (v28.2, richiesta dell'utente al posto delle righe di pulsanti)
+  function tendina(campo, etichetta, opzioni, largo) {
+    var html = '<label class="tendina' + (largo ? " larga" : "") + '"><span>' + etichetta + "</span>" +
+               '<select data-psel="' + campo + '">';
+    opzioni.forEach(function (o) {
+      if (o.gruppo) {
+        html += '<optgroup label="' + esc(o.gruppo) + '">' + o.voci.map(function (v) {
+          return '<option value="' + esc(v[0]) + '"' + (stato[campo] === v[0] ? " selected" : "") + ">" + esc(v[1]) + "</option>";
+        }).join("") + "</optgroup>";
+      } else {
+        html += '<option value="' + esc(o[0]) + '"' + (stato[campo] === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>";
+      }
+    });
+    return html + "</select></label>";
+  }
   function inFascia(p) {
     if (stato.pFascia === "tutte") return true;
     var da = Number(stato.pFascia) / 100;
@@ -2060,6 +2105,7 @@
     }
     var filtro = stato.pMercato !== "tutti" || stato.pFascia !== "tutte";
     var filtrate = delGiorno.filter(function (m) { return stato.pLega === "tutte" || m.campionato === stato.pLega; })
+      .filter(function (m) { return stato.pOra === "tutte" || fasciaOra(data(m.inizio)) === stato.pOra; })
       .map(function (m) { return { m: m, scelti: filtro ? esitiScelti(m) : [] }; })
       .filter(function (x) { return !filtro || x.scelti.length; });
     var perProb = stato.pOrdine === "prob";
@@ -2078,31 +2124,34 @@
     var agg = stato.pal.generato ? oraDi(data(stato.pal.generato)) : "";
     var n = filtrate.length;
     var html = testa("Palinsesto", "Quote Pinnacle · aggiornato alle " + agg + " · " + n + (n === 1 ? " partita" : " partite"));
-    html += '<div class="filtri scorre"><div class="riga-chip nascosto-scroll">';
-    html += '<button class="chip-giorno' + (stato.pGiorno === "tutti" ? " attivo" : "") +
-            '" data-pgiorno="tutti"><span class="su">Tutti</span><span class="giu">' + giorni.length + " gg</span></button>";
-    giorni.forEach(function (k) {
+    // v28.2: filtri in menu a tendina, fissi in alto; campionati divisi per paese, con la bandiera
+    var opGiorni = [["tutti", "Tutti i giorni"]].concat(giorni.map(function (k) {
       var d = daChiave(k);
-      html += '<button class="chip-giorno' + (stato.pGiorno === k ? " attivo" : "") + '" data-pgiorno="' + k +
-              '"><span class="su">' + (relativo(k) || GIORNI[d.getDay()]) + '</span><span class="giu">' + d.getDate() + "</span></button>";
-    });
-    html += '</div><div class="riga-chip nascosto-scroll">';
-    html += '<button class="chip leggero' + (stato.pLega === "tutte" ? " attivo" : "") + '" data-plega="tutte">Tutti i campionati</button>';
+      return [k, (relativo(k) || GIORNI[d.getDay()]) + " " + d.getDate() + " " + MESI[d.getMonth()]];
+    }));
+    var perPaese = {}, paesi = [];
     leghe.forEach(function (c) {
-      html += '<button class="chip leggero' + (stato.pLega === c ? " attivo" : "") + '" data-plega="' + esc(c) + '">' +
-              esc(etichetta(c)) + "</button>";
+      var nl = nomeLega(c), p = nl.paese || "Altri";
+      if (!perPaese[p]) { perPaese[p] = { n: 0, voci: [] }; paesi.push(p); }
+      perPaese[p].n += conteggio[c];
+      perPaese[p].voci.push([c, nl.nome + " (" + conteggio[c] + ")"]);
     });
-    html += '</div><div class="riga-chip nascosto-scroll mini">';
-    P_MERCATI.forEach(function (x) {
-      html += '<button class="chip leggero' + (stato.pMercato === x[0] ? " attivo" : "") + '" data-pmercato="' + x[0] + '">' + x[1] + "</button>";
+    paesi.sort(function (a, b) {
+      return (a === "Altri") - (b === "Altri") || perPaese[b].n - perPaese[a].n || (a < b ? -1 : 1);
     });
-    html += '</div><div class="riga-chip nascosto-scroll mini"><span class="filtro-nome">Probabilità</span>';
-    P_FASCE.forEach(function (x) {
-      html += '<button class="chip leggero' + (stato.pFascia === x[0] ? " attivo" : "") + '" data-pfascia="' + x[0] + '">' + x[1] + "</button>";
-    });
-    html += '<button class="chip leggero' + (perProb ? " attivo" : "") + '" data-pordine="' + (perProb ? "ora" : "prob") + '">' +
-            (perProb ? "✓ " : "") + "Ordina per probabilità</button>";
-    html += "</div></div>" + '<div class="corpo">';
+    var opLeghe = [["tutte", "Tutti i campionati"]].concat(paesi.map(function (p) {
+      var b = bandiera(p);
+      return { gruppo: (b ? b + " " : "") + p.replace(/-/g, " "), voci: perPaese[p].voci.map(function (v) {
+        return [v[0], (b ? b + " " : "") + v[1]];
+      }) };
+    }));
+    var opFasce = P_FASCE.map(function (x) { return [x[0], x[0] === "tutte" ? "Ogni probabilità" : x[1]]; });
+    html += '<div class="filtri tendine">' +
+      tendina("pGiorno", "Giorno", opGiorni) + tendina("pOra", "Orario", P_ORE) +
+      tendina("pOrdine", "Ordine", [["ora", "Per orario"], ["prob", "Per probabilità"]]) +
+      tendina("pLega", "Campionato", opLeghe, true) +
+      tendina("pMercato", "Mercato", P_MERCATI) + tendina("pFascia", "Probabilità", opFasce);
+    html += "</div>" + '<div class="corpo">';
     if (!filtrate.length) {
       html += '<div class="vuoto"><h3>Nessuna partita</h3>Con questi filtri non ci sono partite con le quote di Pinnacle.' +
               '<br><button data-pazzera="1">Mostra tutto</button></div>';
@@ -2110,8 +2159,18 @@
     gruppi.forEach(function (g) {
       html += '<section class="gruppo"><div class="gruppo-testa"><h2>' + (g.k === "prob" ? "Dalla più probabile" : esc(titoloGiorno(g.k))) +
               "</h2><span>" + g.partite.length + (g.partite.length === 1 ? " partita" : " partite") + "</span></div>";
+      var fasciaPrima = null;
       g.partite.forEach(function (x) {
         var m = x.m, p = m.pin, r = m.risultato;
+        // v28.2: l'elenco per orario è diviso in fasce orarie
+        if (!perProb) {
+          var f = fasciaOra(data(m.inizio));
+          if (f !== fasciaPrima) {
+            var quante = g.partite.filter(function (y) { return fasciaOra(data(y.m.inizio)) === f; }).length;
+            html += '<div class="fascia-ora"><span>' + esc(nomeFasciaOra(f)) + "</span><span>" + quante + "</span></div>";
+            fasciaPrima = f;
+          }
+        }
         var max = Math.max(p["1"], p["X"], p["2"]);
         var sotto;
         if (filtro) {
@@ -2388,6 +2447,16 @@
     var y = window.scrollY; disegna(); window.scrollTo(0, y);
   }
 
+  // v28.2: i menu a tendina del Palinsesto
+  schermo.addEventListener("change", function (ev) {
+    var el = ev.target;
+    if (!el || !el.getAttribute || !el.getAttribute("data-psel")) return;
+    var campo = el.getAttribute("data-psel");
+    if (["pGiorno", "pLega", "pOra", "pMercato", "pFascia", "pOrdine"].indexOf(campo) < 0) return;
+    stato[campo] = el.value;
+    disegna();
+  });
+
   schermo.addEventListener("click", function (ev) {
     var el = ev.target.closest("button");
     if (!el) return;
@@ -2413,7 +2482,8 @@
     else if (el.hasAttribute("data-pfascia")) { stato.pFascia = el.getAttribute("data-pfascia"); disegna(); }
     else if (el.hasAttribute("data-pordine")) { stato.pOrdine = el.getAttribute("data-pordine"); disegna(); }
     else if (el.hasAttribute("data-pazzera")) {
-      stato.pGiorno = "tutti"; stato.pLega = "tutte"; stato.pMercato = "tutti"; stato.pFascia = "tutte"; disegna();
+      stato.pGiorno = "tutti"; stato.pLega = "tutte"; stato.pMercato = "tutti"; stato.pFascia = "tutte"; stato.pOra = "tutte";
+      disegna();
     }
     else if (el.hasAttribute("data-azzera")) { stato.giorno = "tutti"; stato.lega = "tutte"; disegna(); }
     else if (el.hasAttribute("data-ricarica")) { carica(); }
