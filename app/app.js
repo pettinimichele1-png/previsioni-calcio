@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "28.2";
+  var VERSIONE_APP = "28.3";
 
   var stato = {
     dati: null,
@@ -40,7 +40,9 @@
     pMercato: "tutti",         // palinsesto (v27.5): mercato del filtro sulla probabilità
     pFascia: "tutte",          // palinsesto (v27.5): fascia di probabilità
     pOrdine: "ora",            // palinsesto (v27.5): "ora" o "prob"
-    pOra: "tutte"              // palinsesto (v28.2): fascia oraria
+    pOra: "tutte",             // palinsesto (v28.2): fascia oraria
+    pCerca: "",                // palinsesto (v28.3): ricerca per nome (squadra o campionato), su tutti i giorni
+    palScorri: true            // palinsesto (v28.3): all'apertura scorre fino alle partite in corso
   };
 
   var schermo = document.getElementById("schermo");
@@ -2045,6 +2047,15 @@
     for (var i = 0; i < P_ORE.length; i++) if (P_ORE[i][0] === k) return P_ORE[i][1];
     return k;
   }
+  function senzaAccenti(t) {
+    t = String(t || "").toLowerCase();
+    return t.normalize ? t.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : t;
+  }
+  // in corso: iniziata da meno di 2 ore e un quarto e senza risultato (v28.3)
+  function palInCorso(m) {
+    var t = data(m.inizio).getTime(), ora = Date.now();
+    return !m.risultato && t <= ora && ora < t + 135 * 60000;
+  }
   // un menu a tendina dei filtri (v28.2, richiesta dell'utente al posto delle righe di pulsanti)
   function tendina(campo, etichetta, opzioni, largo) {
     var html = '<label class="tendina' + (largo ? " larga" : "") + '"><span>' + etichetta + "</span>" +
@@ -2092,7 +2103,10 @@
     if (stato.pGiorno == null || (stato.pGiorno !== "tutti" && giorni.indexOf(stato.pGiorno) < 0)) {
       stato.pGiorno = giorni.length ? giorni[0] : "tutti";
     }
+    var cerca = senzaAccenti(stato.pCerca).trim();
     var delGiorno = tutte.filter(function (m) {
+      // v28.3: con la ricerca si guarda in tutti i giorni
+      if (cerca) return senzaAccenti(m.casa + " " + m.fuori + " " + m.campionato).indexOf(cerca) >= 0;
       return stato.pGiorno === "tutti" || chiaveGiorno(data(m.inizio)) === stato.pGiorno;
     });
     var conteggio = {};
@@ -2147,7 +2161,9 @@
     }));
     var opFasce = P_FASCE.map(function (x) { return [x[0], x[0] === "tutte" ? "Ogni probabilità" : x[1]]; });
     html += '<div class="filtri tendine">' +
-      tendina("pGiorno", "Giorno", opGiorni) + tendina("pOra", "Orario", P_ORE) +
+      '<label class="tendina larga"><span>Cerca</span><input type="search" data-pcerca="1" value="' + esc(stato.pCerca) +
+      '" placeholder="Squadra o campionato, in tutti i giorni" autocomplete="off" autocorrect="off" spellcheck="false"></label>' +
+      tendina("pGiorno", "Giorno", cerca ? [[stato.pGiorno, "Tutti (ricerca)"]] : opGiorni) + tendina("pOra", "Orario", P_ORE) +
       tendina("pOrdine", "Ordine", [["ora", "Per orario"], ["prob", "Per probabilità"]]) +
       tendina("pLega", "Campionato", opLeghe, true) +
       tendina("pMercato", "Mercato", P_MERCATI) + tendina("pFascia", "Probabilità", opFasce);
@@ -2156,11 +2172,14 @@
       html += '<div class="vuoto"><h3>Nessuna partita</h3>Con questi filtri non ci sono partite con le quote di Pinnacle.' +
               '<br><button data-pazzera="1">Mostra tutto</button></div>';
     }
+    var adessoTrovato = false;
     gruppi.forEach(function (g) {
       html += '<section class="gruppo"><div class="gruppo-testa"><h2>' + (g.k === "prob" ? "Dalla più probabile" : esc(titoloGiorno(g.k))) +
               "</h2><span>" + g.partite.length + (g.partite.length === 1 ? " partita" : " partite") + "</span></div>";
       var fasciaPrima = null;
       g.partite.forEach(function (x) {
+        var segna = !perProb && !adessoTrovato && !x.m.risultato && (palInCorso(x.m) || data(x.m.inizio).getTime() > Date.now());
+        if (segna) adessoTrovato = true;
         var m = x.m, p = m.pin, r = m.risultato;
         // v28.2: l'elenco per orario è diviso in fasce orarie
         if (!perProb) {
@@ -2181,10 +2200,11 @@
           sotto = p.qover ? '<span class="pal-esito">Over 2,5 <b>' + quota(p.qover) + '</b></span><span class="pal-esito">Under 2,5 <b>' +
             quota(p.qunder) + "</b></span>" : "";
         }
-        html += '<a class="partita carta" href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
+        html += '<a class="partita carta" ' + (segna ? 'id="pal-adesso" ' : "") + 'href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
           '<div class="riga"><div class="ora"><b>' + (perProb ? esc(dataBreve(data(m.inizio))) + " " : "") + oraDi(data(m.inizio)) +
           "</b><span>" + esc(etichetta(m.campionato)) + "</span></div>" +
-          '<div class="etichette">' + (r ? '<span class="badge uff">FINITA ' + r[0] + "-" + r[1] + "</span>" : "") +
+          '<div class="etichette">' + (r ? '<span class="badge uff">FINITA ' + r[0] + "-" + r[1] + "</span>" :
+                                       palInCorso(m) ? '<span class="badge">IN CORSO</span>' : "") +
           (m.value_bet ? '<span class="tag-valore">VALUE BET</span>' : "") + "</div></div>" +
           '<div class="riga"><div class="squadre"><span>' + esc(m.casa) + "</span><span>" + esc(m.fuori) + "</span></div>" +
           '<div class="pillole">' + ["1", "X", "2"].map(function (k) {
@@ -2434,6 +2454,16 @@
       vista = "partite"; html = stato.dati ? vistaPartite() : senzaDati();
     }
     schermo.innerHTML = html;
+    // v28.3: aprendo il Palinsesto si parte dalle partite in corso (o dalla prossima), sotto i filtri fissi
+    var scorso = false;
+    if (vista === "palinsesto" && stato.palScorri && stato.pal && h.indexOf("#/palinsesto/") !== 0) {
+      stato.palScorri = false;
+      var el = document.getElementById("pal-adesso"), filtri = schermo.querySelector(".filtri");
+      if (el && schermo.querySelector(".partita") !== el) {
+        window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - (filtri ? filtri.offsetHeight : 0) - 12));
+        scorso = true;
+      }
+    }
     document.querySelectorAll("#barra a").forEach(function (a) {
       var attiva = a.getAttribute("data-vista") === vista;
       a.classList.toggle("attiva", attiva);
@@ -2442,11 +2472,30 @@
     // pallino su Live quando c'e' una partita all'intervallo adesso (v22.3)
     var live = document.querySelector('#barra a[data-vista="live"]');
     if (live) live.classList.toggle("con-avviso", inPausaAdesso().length > 0);
+    return scorso;
   }
   function ridisegnaFermo() {
-    var y = window.scrollY; disegna(); window.scrollTo(0, y);
+    var y = window.scrollY; if (!disegna()) window.scrollTo(0, y);
+  }
+  // v28.3: la ricerca riscrive solo l'elenco, così la tastiera resta aperta
+  function aggiornaPalinsesto() {
+    var tmp = document.createElement("div");
+    tmp.innerHTML = vistaPalinsesto();
+    var vecchio = schermo.querySelector(".corpo"), nuovo = tmp.querySelector(".corpo");
+    if (!vecchio || !nuovo) { disegna(); return; }
+    vecchio.innerHTML = nuovo.innerHTML;
+    var s1 = schermo.querySelector(".sottotitolo"), s2 = tmp.querySelector(".sottotitolo");
+    if (s1 && s2) s1.innerHTML = s2.innerHTML;
+    var vecchie = schermo.querySelectorAll(".filtri select"), nuove = tmp.querySelectorAll(".filtri select");
+    for (var i = 0; i < vecchie.length && i < nuove.length; i++) vecchie[i].innerHTML = nuove[i].innerHTML;
   }
 
+  schermo.addEventListener("input", function (ev) {
+    var el = ev.target;
+    if (!el || !el.getAttribute || !el.getAttribute("data-pcerca")) return;
+    stato.pCerca = el.value;
+    aggiornaPalinsesto();
+  });
   // v28.2: i menu a tendina del Palinsesto
   schermo.addEventListener("change", function (ev) {
     var el = ev.target;
@@ -2482,7 +2531,7 @@
     else if (el.hasAttribute("data-pfascia")) { stato.pFascia = el.getAttribute("data-pfascia"); disegna(); }
     else if (el.hasAttribute("data-pordine")) { stato.pOrdine = el.getAttribute("data-pordine"); disegna(); }
     else if (el.hasAttribute("data-pazzera")) {
-      stato.pGiorno = "tutti"; stato.pLega = "tutte"; stato.pMercato = "tutti"; stato.pFascia = "tutte"; stato.pOra = "tutte";
+      stato.pGiorno = "tutti"; stato.pLega = "tutte"; stato.pMercato = "tutti"; stato.pFascia = "tutte"; stato.pOra = "tutte"; stato.pCerca = "";
       disegna();
     }
     else if (el.hasAttribute("data-azzera")) { stato.giorno = "tutti"; stato.lega = "tutte"; disegna(); }
@@ -2498,7 +2547,7 @@
     if (ev.target.hasAttribute && ev.target.hasAttribute("data-grafico")) nascondiPunto();
   }, true);
 
-  window.addEventListener("hashchange", function () { disegna(); window.scrollTo(0, 0); });
+  window.addEventListener("hashchange", function () { stato.palScorri = true; window.scrollTo(0, 0); disegna(); });
 
   // ---------------------------------------------------------------
   //  dati

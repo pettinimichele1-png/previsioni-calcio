@@ -515,3 +515,6 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
   background: var(--carta2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9.5l6 6 6-6' fill='none' stroke='%23A3ADBB' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 8px center / 14px;
   color: var(--testo); font: 600 13px var(--corpo); -webkit-appearance: none; appearance: none; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 .fascia-ora { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 2px -2px 2px; font-size: 11px; font-weight: 700; color: var(--testo3); text-transform: uppercase; letter-spacing: .06em; }
+.tendina input { width: 100%; min-width: 0; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--bordo);
+  background: var(--carta2); color: var(--testo); font: 600 16px var(--corpo); -webkit-appearance: none; appearance: none; }
+.tendina input::placeholder { color: var(--testo3); font-weight: 500; font-size: 14px; }
