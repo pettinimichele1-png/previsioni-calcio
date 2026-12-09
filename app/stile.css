@@ -476,8 +476,18 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .gp-gol small { font-size: 11px; color: var(--testo3); text-align: right; }
 
 /* v26.5: palinsesto (partite simili del passato) e value bet */
-.pal-passato { font-size: 12px; color: var(--testo3); line-height: 1.4; }
-.pal-passato b { color: var(--testo2); font-weight: 700; }
+/* Palinsesto (v27.5): quote nelle pillole, filtri per mercato e probabilità, mercati della partita */
+.riga-chip.mini { gap: 6px; padding: 2px 16px 8px 16px; }
+.filtri.scorre { position: static; }   /* quattro righe di filtri: fisse coprirebbero mezzo schermo */
+.riga-chip.mini .chip { height: 32px; padding: 0 11px; font-size: 12px; }
+.filtro-nome { align-self: center; flex-shrink: 0; font-size: 10px; font-weight: 700; color: var(--testo3); text-transform: uppercase; letter-spacing: .06em; }
+.pillola.quota b { font-size: 17px; }
+.pillola i { font-style: normal; font-size: 10px; color: var(--testo3); }
+.pal-sotto { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--testo3); line-height: 1.4; }
+.pal-esito b { color: var(--testo2); font-weight: 700; }
+.pal-altri { color: var(--testo3); }
+.pal-mercato + .pal-mercato { margin-top: 14px; }
+.pal-mercato-testa { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 11px; color: var(--testo3); }
 .corpo .link-gol { margin: 0; }
 .verdetto.nome-partita { font-size: 20px; text-transform: none; }
 .tabella.passato .c small { display: block; font-size: 11px; font-weight: 400; color: var(--testo3); }

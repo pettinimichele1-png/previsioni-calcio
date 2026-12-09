@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "27.4";
+  var VERSIONE_APP = "27.5";
 
   var stato = {
     dati: null,
@@ -35,7 +35,10 @@
     palCaricato: false,
     vb: null,                  // valuebet.json (v26.5): giocate della prova sulla carta
     pGiorno: null,             // palinsesto: giorno scelto (all'inizio il primo)
-    pLega: "tutte"             // palinsesto: campionato scelto
+    pLega: "tutte",            // palinsesto: campionato scelto
+    pMercato: "tutti",         // palinsesto (v27.5): mercato del filtro sulla probabilità
+    pFascia: "tutte",          // palinsesto (v27.5): fascia di probabilità
+    pOrdine: "ora"             // palinsesto (v27.5): "ora" o "prob"
   };
 
   var schermo = document.getElementById("schermo");
@@ -2006,7 +2009,33 @@
     return '<div class="vuoto"><h3>Nessun dato</h3>Non riesco a scaricare il palinsesto. Controlla la connessione e riprova.' +
            '<br><button data-ricarica="1">Riprova</button></div>';
   }
-  function tre(p) { return { "1": p["1"], "X": p["X"], "2": p["2"] }; }
+  // v27.5: Palinsesto pulito (richiesta dell'utente): quote Pinnacle, tutti i mercati nella pagina della partita
+  // e filtro per mercato e fascia di probabilità (tolte le partite del passato con la stessa quota)
+  var P_MERCATI = [["tutti", "Tutti i mercati"], ["1x2", "1X2"], ["dc", "Doppia chance"], ["ou", "Under/Over"],
+                   ["gng", "Gol/NoGol"], ["pt", "Primo tempo"]];
+  var P_FASCE = [["tutte", "Tutte"], ["50", "50–60%"], ["60", "60–70%"], ["70", "70–80%"], ["80", "80–90%"], ["90", "90%+"]];
+  function inFascia(p) {
+    if (stato.pFascia === "tutte") return true;
+    var da = Number(stato.pFascia) / 100;
+    return p >= da && (da >= 0.9 || p < da + 0.1);
+  }
+  // gli esiti della partita che passano i filtri, dal più probabile
+  function esitiScelti(m) {
+    var v = [];
+    (m.mercati || []).forEach(function (mk) {
+      if (stato.pMercato !== "tutti" && mk.gruppo !== stato.pMercato) return;
+      mk.esiti.forEach(function (e) {
+        if (inFascia(e[2])) v.push({ mercato: mk.nome, k: mk.k, nome: e[0], q: e[1], p: e[2] });
+      });
+    });
+    v.sort(function (a, b) { return b.p - a.p; });
+    return v;
+  }
+  function nomeEsito(e) {
+    // "1", "X", "1X" da soli non dicono di che mercato sono; l'Over del primo tempo va distinto da quello finale
+    if (/^(1|X|2|1X|12|X2)$/.test(e.nome)) return e.mercato + ": " + e.nome;
+    return e.nome + (e.k.indexOf("pt_") === 0 ? " 1° tempo" : "");
+  }
   function vistaPalinsesto() {
     var tutte = stato.pal.partite || [];
     var giorni = [];
@@ -2028,19 +2057,27 @@
       var n = nomeLega(c), b = bandiera(n.paese);
       return b ? b + " " + n.nome : (n.paese ? n.nome + " · " + n.paese : n.nome);
     }
-    var filtrate = delGiorno.filter(function (m) { return stato.pLega === "tutte" || m.campionato === stato.pLega; });
+    var filtro = stato.pMercato !== "tutti" || stato.pFascia !== "tutte";
+    var filtrate = delGiorno.filter(function (m) { return stato.pLega === "tutte" || m.campionato === stato.pLega; })
+      .map(function (m) { return { m: m, scelti: filtro ? esitiScelti(m) : [] }; })
+      .filter(function (x) { return !filtro || x.scelti.length; });
+    var perProb = stato.pOrdine === "prob";
+    function forza(x) {
+      return x.scelti.length ? x.scelti[0].p : Math.max(x.m.pin["1"], x.m.pin["X"], x.m.pin["2"]);
+    }
+    if (perProb) filtrate.sort(function (a, b) { return forza(b) - forza(a); });
     var gruppi = [];
-    filtrate.forEach(function (m) {
-      var k = chiaveGiorno(data(m.inizio));
+    filtrate.forEach(function (x) {
+      var k = perProb ? "prob" : chiaveGiorno(data(x.m.inizio));
       var g = gruppi.length && gruppi[gruppi.length - 1].k === k ? gruppi[gruppi.length - 1] : null;
       if (!g) { g = { k: k, partite: [] }; gruppi.push(g); }
-      g.partite.push(m);
+      g.partite.push(x);
     });
 
     var agg = stato.pal.generato ? oraDi(data(stato.pal.generato)) : "";
     var n = filtrate.length;
     var html = testa("Palinsesto", "Quote Pinnacle · aggiornato alle " + agg + " · " + n + (n === 1 ? " partita" : " partite"));
-    html += '<div class="filtri"><div class="riga-chip nascosto-scroll">';
+    html += '<div class="filtri scorre"><div class="riga-chip nascosto-scroll">';
     html += '<button class="chip-giorno' + (stato.pGiorno === "tutti" ? " attivo" : "") +
             '" data-pgiorno="tutti"><span class="su">Tutti</span><span class="giu">' + giorni.length + " gg</span></button>";
     giorni.forEach(function (k) {
@@ -2049,37 +2086,52 @@
               '"><span class="su">' + (relativo(k) || GIORNI[d.getDay()]) + '</span><span class="giu">' + d.getDate() + "</span></button>";
     });
     html += '</div><div class="riga-chip nascosto-scroll">';
-    html += '<button class="chip leggero' + (stato.pLega === "tutte" ? " attivo" : "") + '" data-plega="tutte">Tutti</button>';
+    html += '<button class="chip leggero' + (stato.pLega === "tutte" ? " attivo" : "") + '" data-plega="tutte">Tutti i campionati</button>';
     leghe.forEach(function (c) {
       html += '<button class="chip leggero' + (stato.pLega === c ? " attivo" : "") + '" data-plega="' + esc(c) + '">' +
               esc(etichetta(c)) + "</button>";
     });
+    html += '</div><div class="riga-chip nascosto-scroll mini">';
+    P_MERCATI.forEach(function (x) {
+      html += '<button class="chip leggero' + (stato.pMercato === x[0] ? " attivo" : "") + '" data-pmercato="' + x[0] + '">' + x[1] + "</button>";
+    });
+    html += '</div><div class="riga-chip nascosto-scroll mini"><span class="filtro-nome">Probabilità</span>';
+    P_FASCE.forEach(function (x) {
+      html += '<button class="chip leggero' + (stato.pFascia === x[0] ? " attivo" : "") + '" data-pfascia="' + x[0] + '">' + x[1] + "</button>";
+    });
+    html += '<button class="chip leggero' + (perProb ? " attivo" : "") + '" data-pordine="' + (perProb ? "ora" : "prob") + '">' +
+            (perProb ? "✓ " : "") + "Ordina per probabilità</button>";
     html += "</div></div>" + '<div class="corpo">';
     if (!filtrate.length) {
       html += '<div class="vuoto"><h3>Nessuna partita</h3>Con questi filtri non ci sono partite con le quote di Pinnacle.' +
               '<br><button data-pazzera="1">Mostra tutto</button></div>';
-    } else {
-      html += '<p class="nota">Percentuali dalle quote di Pinnacle senza margine. Sotto, quante volte è uscito ogni esito nelle partite del passato con la stessa identica quota (fra parentesi quante sono).</p>';
     }
     gruppi.forEach(function (g) {
-      html += '<section class="gruppo"><div class="gruppo-testa"><h2>' + esc(titoloGiorno(g.k)) + "</h2><span>" +
-              g.partite.length + (g.partite.length === 1 ? " partita" : " partite") + "</span></div>";
-      g.partite.forEach(function (m) {
-        var p = tre(m.pin);
+      html += '<section class="gruppo"><div class="gruppo-testa"><h2>' + (g.k === "prob" ? "Dalla più probabile" : esc(titoloGiorno(g.k))) +
+              "</h2><span>" + g.partite.length + (g.partite.length === 1 ? " partita" : " partite") + "</span></div>";
+      g.partite.forEach(function (x) {
+        var m = x.m, p = m.pin, r = m.risultato;
         var max = Math.max(p["1"], p["X"], p["2"]);
-        var s = m.passato;
-        var r = m.risultato;
+        var sotto;
+        if (filtro) {
+          sotto = x.scelti.slice(0, 3).map(function (e) {
+            return '<span class="pal-esito"><b>' + esc(nomeEsito(e)) + "</b> " + pct(e.p) + (e.q ? " · " + quota(e.q) : "") + "</span>";
+          }).join("") + (x.scelti.length > 3 ? '<span class="pal-altri">+' + (x.scelti.length - 3) + "</span>" : "");
+        } else {
+          sotto = p.qover ? '<span class="pal-esito">Over 2,5 <b>' + quota(p.qover) + '</b></span><span class="pal-esito">Under 2,5 <b>' +
+            quota(p.qunder) + "</b></span>" : "";
+        }
         html += '<a class="partita carta" href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
-          '<div class="riga"><div class="ora"><b>' + oraDi(data(m.inizio)) + "</b><span>" + esc(etichetta(m.campionato)) + "</span></div>" +
+          '<div class="riga"><div class="ora"><b>' + (perProb ? esc(dataBreve(data(m.inizio))) + " " : "") + oraDi(data(m.inizio)) +
+          "</b><span>" + esc(etichetta(m.campionato)) + "</span></div>" +
           '<div class="etichette">' + (r ? '<span class="badge uff">FINITA ' + r[0] + "-" + r[1] + "</span>" : "") +
           (m.value_bet ? '<span class="tag-valore">VALUE BET</span>' : "") + "</div></div>" +
           '<div class="riga"><div class="squadre"><span>' + esc(m.casa) + "</span><span>" + esc(m.fuori) + "</span></div>" +
           '<div class="pillole">' + ["1", "X", "2"].map(function (k) {
-            return '<div class="pillola' + (p[k] === max ? " forte" : "") + '"><small>' + k + "</small><b>" + pct(p[k]) + "</b></div>";
-          }).join("") + "</div></div>" + barra3(p) +
-          (s ? '<div class="pal-passato">Stessa quota nel passato: ' + ["1", "X", "2"].map(function (k) {
-            return s[k] ? k + " <b>" + pct(s[k][2]) + "</b> (" + s[k][1] + ")" : k + " –";
-          }).join(" · ") + "</div>" : "") + "</a>";
+            return '<div class="pillola quota' + (p[k] === max ? " forte" : "") + '"><small>' + k + "</small><b>" +
+              quota(p["q" + k]) + "</b><i>" + pct(p[k]) + "</i></div>";
+          }).join("") + "</div></div>" +
+          (sotto ? '<div class="pal-sotto">' + sotto + "</div>" : "") + "</a>";
       });
       html += "</section>";
     });
@@ -2091,7 +2143,7 @@
     (stato.pal.partite || []).forEach(function (x) { if (x.id === id) m = x; });
     var indietro = '<a class="indietro" href="#/palinsesto">' + icona("sinistra") + "Palinsesto</a>";
     if (!m) return indietro + '<div class="vuoto"><h3>Partita non trovata</h3>Forse è già passata o Pinnacle non la quota più.</div>';
-    var d = data(m.inizio), s = m.passato, r = m.risultato, pin = m.pin;
+    var d = data(m.inizio), r = m.risultato;
     var n = nomeLega(m.campionato), b = bandiera(n.paese);
     var html = indietro + testa(m.casa + " – " + m.fuori,
       esc((b ? b + " " : "") + n.nome + (n.paese && !b ? " · " + n.paese : "")) + " · " + esc(dataBreve(d)) + " " + oraDi(d));
@@ -2102,50 +2154,30 @@
     }
     if (m.value_bet) {
       html += '<a class="link-gol carta" href="#/valuebet"><span><b>Value bet: ' + esc(m.value_bet) + "</b>" +
-              "<small>Trovata dalla prova sulla carta: dettagli nella pagina Value bet</small></span>" + icona("destra", "freccia") + "</a>";
+              "<small>Dettagli nella pagina Value bet</small></span>" + icona("destra", "freccia") + "</a>";
     }
-    html += '<section class="riquadro carta"><h2 class="titoletto">Pinnacle, senza margine</h2>' +
-      tessere([{ n: "1", p: pin["1"] }, { n: "X", p: pin["X"] }, { n: "2", p: pin["2"] }], true) +
-      (pin.over25 != null ? coppia("Over 2,5", pin.over25, "Under 2,5", 1 - pin.over25, true) : "") +
-      '<p class="testo fioco">Quote di Pinnacle: ' + quota(pin.q1) + " · " + quota(pin.qX) + " · " + quota(pin.q2) +
-      (pin.qover ? " · Over 2,5 " + quota(pin.qover) + " · Under " + quota(pin.qunder) : "") +
-      ". Sotto ogni percentuale la quota giusta. Ultima lettura " + oraDi(data(pin.ora)) + " del " + dataBreve(data(pin.ora)) +
-      (pin.vecchia ? " (quota ferma da più di 20 minuti)" : "") + ".</p></section>";
-    if (!s) return html + '<p class="nota">Nel passato non ci sono partite con queste quote identiche.</p></div>';
-    // v26.6: per ogni esito le partite con la stessa identica quota di Pinnacle (al centesimo)
-    function riga(nome, k, pp) {
-      var v = s[k];
-      if (!v) return '<span class="c nome">' + nome + '</span><span class="c dx">–</span><span class="c dx">' + pct(pp) +
-        '</span><span class="c dx">–<small>nessuna</small></span>';
-      return '<span class="c nome">' + nome + '</span><span class="c dx">' + quota(v[0]) + '</span><span class="c dx">' + pct(pp) +
-        '</span><span class="c dx forte' + (v[1] < 30 ? " arancio" : "") + '">' + pct(v[2]) + "<small>" + v[1] +
-        (v[1] === 1 ? " partita" : " partite") + "</small></span>";
+    var mercati = m.mercati || [];
+    var filtro = stato.pMercato !== "tutti" || stato.pFascia !== "tutte";
+    function tabellaMercato(mk) {
+      var h = '<div class="pal-mercato"><div class="pal-mercato-testa"><span class="etichetta">' + esc(mk.nome) + "</span>" +
+        (mk.ora ? "<span>ore " + oraDi(data(mk.ora)) + "</span>" : "") + "</div>" +
+        '<div class="tabella"><span class="ti">Esito</span><span class="ti dx">Quota</span><span class="ti dx">Giusta</span><span class="ti dx">Prob.</span>';
+      mk.esiti.forEach(function (e) {
+        var acceso = filtro && (stato.pMercato === "tutti" || stato.pMercato === mk.gruppo) && inFascia(e[2]);
+        h += '<span class="c nome">' + esc(e[0]) + '</span><span class="c dx forte">' + (e[1] ? quota(e[1]) : "–") +
+          '</span><span class="c dx">' + quota(1 / e[2]) + '</span><span class="c dx' + (acceso ? " turchese" : " forte") + '">' + pct(e[2]) + "</span>";
+      });
+      return h + "</div></div>";
     }
-    html += '<section class="riquadro carta"><h2 class="titoletto">Nel passato, con la stessa quota</h2>' +
-      '<p class="testo fioco">Per ogni esito, le partite del passato in cui Pinnacle dava a quell\'esito la stessa identica quota ' +
-      "(al centesimo): quante volte è uscito.</p>" +
-      '<div class="tabella passato"><span class="ti">Esito</span><span class="ti dx">Quota</span><span class="ti dx">Pinnacle</span><span class="ti dx">Uscito</span>' +
-      riga(esc(m.casa) + " vince (1)", "1", pin["1"]) + riga("Pareggio (X)", "X", pin["X"]) +
-      riga(esc(m.fuori) + " vince (2)", "2", pin["2"]) +
-      (pin.over25 != null ? riga("Over 2,5", "over25", pin.over25) : "") + "</div>";
-    var a = s.altri;
-    if (a) {
-      html += '<div class="tabella"><span class="ti">Altri mercati</span><span class="ti dx"></span><span class="ti dx">Uscito</span><span class="ti dx">Quota</span>';
-      var sola = function (nome, v) {
-        if (v == null) return "";
-        return '<span class="c nome">' + nome + '</span><span class="c dx"></span><span class="c dx forte">' + pct(v) +
-          '</span><span class="c dx">' + quota(1 / Math.max(v, 0.001)) + "</span>";
-      };
-      html += sola("Over 1,5", a.over15) + sola("Over 3,5", a.over35) + sola("Gol (segnano tutte e due)", a.gol) +
-        sola("1° tempo: 1", a.pt1) + sola("1° tempo: X", a.ptX) + sola("1° tempo: 2", a.pt2) +
-        sola("1° tempo: Over 0,5", a.pt_over05) + sola("1° tempo: Over 1,5", a.pt_over15) +
-        (a.esatti || []).map(function (e) { return sola("Risultato esatto " + esc(e[0]), e[1]); }).join("") + "</div>" +
-        '<p class="testo fioco">Altri mercati: le ' + a.n + " partite in cui la favorita (" + esc(a.esito) + ") era quotata " +
-        quota(a.quota) + ". Accanto la quota giusta secondo quelle partite.</p>";
-    }
-    html += '<p class="testo fioco">In arancione gli esiti con meno di 30 partite: lì il numero è quasi tutto caso. ' +
-      "Anche con 100-200 partite può sbagliare di 5-7 punti. Prova sull'archivio (38.000 partite, 8/12/2026): il passato " +
-      "con quote uguali o vicine non prevede meglio di Pinnacle.</p></section>";
+    var intera = mercati.filter(function (mk) { return mk.k.indexOf("pt_") !== 0; });
+    var primo = mercati.filter(function (mk) { return mk.k.indexOf("pt_") === 0; });
+    html += '<section class="riquadro carta"><h2 class="titoletto">Partita</h2>' + intera.map(tabellaMercato).join("") + "</section>";
+    html += '<section class="riquadro carta"><h2 class="titoletto">Primo tempo</h2>' +
+      (primo.length ? primo.map(tabellaMercato).join("") : '<p class="testo fioco">Pinnacle non quota il primo tempo di questa partita.</p>') +
+      "</section>";
+    html += '<p class="nota">Quota = Pinnacle. Giusta e probabilità = senza il margine di Pinnacle. La doppia chance è ricavata ' +
+      "dall'1X2 (Pinnacle non la quota). Accanto a ogni mercato l'ora dell'ultima lettura." +
+      (filtro ? " In turchese gli esiti che passano i filtri del Palinsesto." : "") + "</p>";
     return html + "</div>";
   }
 
@@ -2318,7 +2350,12 @@
     }
     else if (el.hasAttribute("data-pgiorno")) { stato.pGiorno = el.getAttribute("data-pgiorno"); disegna(); }
     else if (el.hasAttribute("data-plega")) { stato.pLega = el.getAttribute("data-plega"); disegna(); }
-    else if (el.hasAttribute("data-pazzera")) { stato.pGiorno = "tutti"; stato.pLega = "tutte"; disegna(); }
+    else if (el.hasAttribute("data-pmercato")) { stato.pMercato = el.getAttribute("data-pmercato"); disegna(); }
+    else if (el.hasAttribute("data-pfascia")) { stato.pFascia = el.getAttribute("data-pfascia"); disegna(); }
+    else if (el.hasAttribute("data-pordine")) { stato.pOrdine = el.getAttribute("data-pordine"); disegna(); }
+    else if (el.hasAttribute("data-pazzera")) {
+      stato.pGiorno = "tutti"; stato.pLega = "tutte"; stato.pMercato = "tutti"; stato.pFascia = "tutte"; disegna();
+    }
     else if (el.hasAttribute("data-azzera")) { stato.giorno = "tutti"; stato.lega = "tutte"; disegna(); }
     else if (el.hasAttribute("data-ricarica")) { carica(); }
     else if (el.hasAttribute("data-campana")) { gestisciCampana(); }
