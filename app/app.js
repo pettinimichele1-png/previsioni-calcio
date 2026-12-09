@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "26.9";
+  var VERSIONE_APP = "27.0";
 
   var stato = {
     dati: null,
@@ -2152,43 +2152,88 @@
   // ---------------------------------------------------------------
   //  VALUE BET (v26.5): le giocate trovate dalla prova sulla carta
   //  (~/prova-quote), con risultato e CLV (valuebet.json)
+  //  v27.0: in cima i segnali dell'ultima ora (~/segnali: Sisal, Eurobet,
+  //  Betflag almeno 7% sopra Pinnacle, quota fino a 3), conteggi senza euro
+  //  (la puntata la decide l'utente) e il tasto "L'ho giocata"
   // ---------------------------------------------------------------
+  // le giocate segnate restano solo in questo telefono
+  function vbMie() {
+    try { return JSON.parse(localStorage.getItem("vbGiocate") || "{}") || {}; } catch (e) { return {}; }
+  }
+  function vbSegna(id) {
+    var m = vbMie();
+    if (m[id]) delete m[id]; else m[id] = Date.now();
+    try { localStorage.setItem("vbGiocate", JSON.stringify(m)); } catch (e) {}
+  }
+  function vbRiga(nome, gg) {
+    var valide = gg.filter(function (g) { return !g.annullata; });
+    var chiuse = valide.filter(function (g) { return g.guadagno != null; });
+    var vinte = chiuse.filter(function (g) { return g.vinta; }).length;
+    var somma = chiuse.reduce(function (a, g) { return a + g.guadagno; }, 0);
+    return '<span class="c nome">' + nome + '</span><span class="c dx forte">' + valide.length +
+      '</span><span class="c dx">' + (chiuse.length ? vinte + " su " + chiuse.length : "–") +
+      '</span><span class="c dx turchese">' + (chiuse.length ? pctSegno(somma / chiuse.length) : "–") + "</span>";
+  }
+  function vbConti(gg, mie) {
+    var mine = gg.filter(function (g) { return g.id && mie[g.id]; });
+    var conClv = gg.filter(function (g) { return g.clv != null; });
+    var clv = conClv.length ? conClv.reduce(function (a, g) { return a + g.clv; }, 0) / conClv.length : null;
+    return '<div class="tabella"><span class="ti"></span><span class="ti dx">Giocate</span><span class="ti dx">Vinte</span>' +
+      '<span class="ti dx">Rend.</span>' + vbRiga("Tutte", gg) + vbRiga("Giocate da me", mine) + "</div>" +
+      '<p class="testo fioco">Rendimento = guadagno medio per 1 € giocato su ogni giocata finita. Contro l\'ultima quota di ' +
+      "Pinnacle prima del via (CLV): <b>" + (clv == null ? "–" : pctSegno(clv)) + "</b>" +
+      (conClv.length ? " su " + conClv.length : "") + ".</p>";
+  }
+  function vbEsito(g) {
+    var d = data(g.inizio);
+    return g.annullata ? '<span class="badge">ANNULLATA</span>' :
+      g.guadagno != null ? '<span class="badge' + (g.vinta ? " uff" : "") + '">' + (g.vinta ? "VINTA " : "PERSA ") + esc(g.risultato) + "</span>" :
+      d.getTime() > Date.now() ? '<span class="tag-valore">DA GIOCARE</span>' : '<span class="badge">IN CORSO</span>';
+  }
+  function vbBottone(g, mie) {
+    if (!g.id) return "";
+    var si = !!mie[g.id];
+    return '<button class="chip leggero' + (si ? " attivo" : "") + '" data-vbflag="' + esc(g.id) + '">' +
+      (si ? "✓ L'ho giocata" : "L'ho giocata") + "</button>";
+  }
+  function vbScheda(g, mie, vant, nota) {
+    var d = data(g.inizio);
+    return '<section class="riquadro carta"><div class="riga"><div class="ora"><b>' + esc(dataBreve(d)) + " " + oraDi(d) +
+      "</b><span>" + esc(g.campionato) + "</span></div><div class=\"etichette\">" + vbEsito(g) + "</div></div>" +
+      '<div class="verdetto nome-partita">' + esc(g.partita) + "</div>" +
+      '<div class="tabella"><span class="ti">Giocata</span><span class="ti dx">Quota</span><span class="ti dx">Giusta</span><span class="ti dx">Vant.</span>' +
+      '<span class="c nome">' + esc(g.giocata) + " su " + esc(g.sito) + '</span><span class="c dx forte">' + quota(g.quota) +
+      '</span><span class="c dx">' + quota(g.p_pinnacle ? 1 / g.p_pinnacle : null) + '</span><span class="c dx turchese">' +
+      pctSegno(vant) + "</span></div>" +
+      '<p class="testo fioco">' + nota + (g.clv != null ? " · CLV " + pctSegno(g.clv) : "") + "</p>" +
+      '<div class="riga-chip stretta">' + vbBottone(g, mie) + "</div></section>";
+  }
   function vistaValueBet() {
     var vb = stato.vb;
     if (!vb) return testa("Value bet", "") + senzaPalinsesto();
-    var gg = vb.giocate || [];
-    var chiuse = gg.filter(function (g) { return g.guadagno != null; });
-    var conClv = gg.filter(function (g) { return g.clv != null; });
-    var guad = chiuse.reduce(function (a, g) { return a + g.guadagno; }, 0);
-    var clv = conClv.length ? conClv.reduce(function (a, g) { return a + g.clv; }, 0) / conClv.length : null;
-    var html = testa("Value bet", "Prova sulla carta · " + gg.length + (gg.length === 1 ? " giocata" : " giocate"));
-    html += '<div class="corpo"><section class="riquadro carta"><div class="soldi-testa"><div><span class="etichetta">Con ' +
-      euroTondo(vb.puntata || 10) + " a giocata</span>" +
-      '<div class="soldi">' + euro(guad, true) + "</div></div><div class=\"soldi-ieri\">" + chiuse.length + " chiuse, vinte " +
-      chiuse.filter(function (g) { return g.vinta; }).length + "</div></div>" +
-      '<p class="testo">Contro l\'ultima quota di Pinnacle prima del via (CLV): <b>' + (clv == null ? "–" : pctSegno(clv)) + "</b> in media" +
-      (conClv.length ? " su " + conClv.length : "") + ". È il segnale che conta: il guadagno con poche giocate è quasi tutto caso.</p>" +
+    var mie = vbMie();
+    var gg = vb.giocate || [], ss = vb.segnali || [];
+    var html = testa("Value bet", ss.length + (ss.length === 1 ? " segnale" : " segnali") + " · " +
+                     gg.length + " nella prova sulla carta");
+    html += '<div class="corpo"><h2 class="titoletto">Segnali dell\'ultima ora</h2>' +
+      '<section class="riquadro carta">' + vbConti(ss, mie) +
+      '<p class="testo fioco">Regole: Sisal, Eurobet o Betflag pagano almeno il 7% sopra il prezzo giusto di Pinnacle, ' +
+      "quota fino a 3,00, partita fra 15 e 70 minuti; 1X2, Under/Over 2,5, Gol/NoGol. Arriva la notifica: gioca solo " +
+      "se il sito paga ancora almeno la quota minima.</p></section>";
+    if (!ss.length) html += '<div class="vuoto piccolo">Nessun segnale per ora. La ricerca gira ogni 10 minuti dalle 10 alle 23.</div>';
+    ss.forEach(function (g) {
+      html += vbScheda(g, mie, g.vantaggio, "Trovata alle " + oraDi(data(g.trovato)) + ", " + g.minuti_al_via +
+        " minuti prima del via · gioca solo da <b>" + quota(g.quota_minima) + "</b> in su");
+    });
+    html += '<h2 class="titoletto">Prova sulla carta</h2><section class="riquadro carta">' + vbConti(gg, mie) +
       '<p class="testo fioco">Regole: il miglior sito italiano paga dal 5% al 15% sopra il prezzo giusto di Pinnacle, ' +
       "probabilità almeno 20%, entro 8 ore dal via, solo 1, X e Over 2,5. Verdetto dopo 100 giocate controllate.</p></section>";
     if (!gg.length) {
       html += '<div class="vuoto piccolo">Nessuna value bet trovata per ora. La ricerca gira più volte al giorno.</div>';
     }
     gg.forEach(function (g) {
-      var d = data(g.inizio);
-      var esito = g.annullata ? '<span class="badge">ANNULLATA</span>' :
-        g.guadagno != null ? '<span class="badge' + (g.vinta ? " uff" : "") + '">' + (g.vinta ? "VINTA " : "PERSA ") + esc(g.risultato) + "</span>" :
-        d.getTime() > Date.now() ? '<span class="tag-valore">DA GIOCARE</span>' : '<span class="badge">IN CORSO</span>';
-      html += '<section class="riquadro carta"><div class="riga"><div class="ora"><b>' + esc(dataBreve(d)) + " " + oraDi(d) +
-        "</b><span>" + esc(g.campionato) + "</span></div><div class=\"etichette\">" + esito + "</div></div>" +
-        '<div class="verdetto nome-partita">' + esc(g.partita) + "</div>" +
-        '<div class="tabella"><span class="ti">Giocata</span><span class="ti dx">Quota</span><span class="ti dx">Giusta</span><span class="ti dx">Vant.</span>' +
-        '<span class="c nome">' + esc(g.giocata) + " su " + esc(g.sito) + '</span><span class="c dx forte">' + quota(g.quota) +
-        '</span><span class="c dx">' + quota(g.p_pinnacle ? 1 / g.p_pinnacle : null) + '</span><span class="c dx turchese">' +
-        pctSegno(g.vantaggio_pinnacle) + "</span></div>" +
-        '<p class="testo fioco">Trovata alle ' + oraDi(data(g.trovata)) + " del " + dataBreve(data(g.trovata)) +
-        (g.dopo_10_minuti != null ? " · dopo 10 minuti il sito pagava " + quota(g.dopo_10_minuti) : "") +
-        (g.clv != null ? " · CLV " + pctSegno(g.clv) : "") +
-        (g.guadagno != null ? " · " + euro(g.guadagno, true) : "") + "</p></section>";
+      html += vbScheda(g, mie, g.vantaggio_pinnacle, "Trovata alle " + oraDi(data(g.trovata)) + " del " + dataBreve(data(g.trovata)) +
+        (g.dopo_10_minuti != null ? " · dopo 10 minuti il sito pagava " + quota(g.dopo_10_minuti) : ""));
     });
     return html + "</div>";
   }
@@ -2275,6 +2320,7 @@
     else if (el.hasAttribute("data-azzera")) { stato.giorno = "tutti"; stato.lega = "tutte"; disegna(); }
     else if (el.hasAttribute("data-ricarica")) { carica(); }
     else if (el.hasAttribute("data-campana")) { gestisciCampana(); }
+    else if (el.hasAttribute("data-vbflag")) { vbSegna(el.getAttribute("data-vbflag")); ridisegnaFermo(); }
   });
 
   // il dito sul grafico della prova mostra il saldo giocata per giocata
