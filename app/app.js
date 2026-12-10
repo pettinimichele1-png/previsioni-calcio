@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "28.4";
+  var VERSIONE_APP = "28.5";
 
   var stato = {
     dati: null,
@@ -2178,18 +2178,28 @@
       icona(stato.pPannello ? "su" : "giu") + "</button></div>";
     html += '<div class="pal-attivi" data-agg="attivi">' + chipAccesi(accesi) + "</div>";
     if (stato.pPannello) {
-      html += '<div class="pal-pannello"><div class="tendine">' +
+      html += '<div class="pal-pannello"><div class="pal-scorre"><div class="tendine">' +
         tendina("pOra", "Orario", P_ORE) + tendina("pMercato", "Mercato", P_MERCATI) +
         tendina("pLega", "Campionato", opLeghe, true) + tendina("pOrdine", "Ordine", P_ORDINI, true) + "</div>" +
         '<div class="pal-barre"><div class="pal-barre-titolo">Quota</div>' + barra("pQmin", 0, Q_ULTIMO - 1, "Minima") +
         barra("pQmax", 1, Q_ULTIMO, "Massima") +
         '<div class="pal-barre-titolo">Probabilità</div>' + barra("pPmin", 0, 95, "Minima") + barra("pPmax", 5, 100, "Massima") +
         "</div>" + '<p class="pal-spiega">Restano le partite con almeno un esito che rispetta tutti i filtri insieme; sotto ogni ' +
-        "partita gli esiti che passano. Per la doppia chance conta la quota giusta.</p>" +
+        "partita gli esiti che passano. Per la doppia chance conta la quota giusta.</p></div>" +
         '<div class="pal-azioni"><button class="chip leggero" data-pazzera="1">Azzera tutto</button>' +
         '<button class="chip attivo" data-ppannello="1">Fatto</button></div></div>';
     }
-    return html + "</div>";
+    // v28.5: la barra è fissa in cima (position: fixed); questo spazio tiene il suo posto nell'elenco
+    return html + '</div><div class="pal-spazio"></div>';
+  }
+  // l'altezza dello spazio sotto la barra fissa: la barra senza il pannello aperto
+  function sistemaBarra() {
+    var b = schermo.querySelector(".pal-barra"), sp = schermo.querySelector(".pal-spazio");
+    if (!b || !sp) return 0;
+    var pan = b.querySelector(".pal-pannello");
+    var h = pan ? pan.offsetTop : b.offsetHeight;
+    sp.style.height = h + "px";
+    return h;
   }
   function chipAccesi(accesi) {
     return accesi.map(function (a) {
@@ -2827,13 +2837,14 @@
       vista = "partite"; html = stato.dati ? vistaPartite() : senzaDati();
     }
     schermo.innerHTML = html;
+    var altezzaBarra = sistemaBarra();
     // v28.3: aprendo il Palinsesto si parte dalle partite in corso (o dalla prossima), sotto i filtri fissi
     var scorso = false;
     if (vista === "palinsesto" && stato.palScorri && stato.pal && h.indexOf("#/palinsesto/") !== 0) {
       stato.palScorri = false;
-      var el = document.getElementById("pal-adesso"), filtri = schermo.querySelector(".filtri");
+      var el = document.getElementById("pal-adesso");
       if (el && schermo.querySelector(".partita") !== el) {
-        window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - (filtri ? filtri.offsetHeight : 0) - 12));
+        window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - altezzaBarra - 12));
         scorso = true;
       }
     }
@@ -2867,6 +2878,7 @@
     }
     var barre = schermo.querySelectorAll("[data-prange]");
     for (var j = 0; j < barre.length; j++) barre[j].value = stato[barre[j].getAttribute("data-prange")];
+    sistemaBarra();
   }
   // v28.4: le barre di quota e probabilità; il minimo non supera il massimo (e viceversa)
   function muoviBarra(el) {
@@ -2956,6 +2968,7 @@
     if (ev.target.hasAttribute && ev.target.hasAttribute("data-grafico")) nascondiPunto();
   }, true);
 
+  window.addEventListener("resize", sistemaBarra);
   window.addEventListener("hashchange", function () { stato.palScorri = true; window.scrollTo(0, 0); disegna(); });
 
   // ---------------------------------------------------------------

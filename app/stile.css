@@ -522,6 +522,10 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 /* Palinsesto (v28.4): barra compatta (ricerca, giorno, Filtri), filtri accesi da togliere con un tocco e pannello
    con menu, barre di quota e probabilità e ordine */
 .pal-barra { padding: 8px 16px 8px 16px; display: flex; flex-direction: column; gap: 6px; }
+/* v28.5: la barra resta sempre in cima (fissa, non "sticky": dopo lo scorrimento automatico all'apertura l'iPhone
+   a volte non la teneva ferma); in pagina la sostituisce .pal-spazio, alto quanto lei */
+.filtri.pal-barra { position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; z-index: 20; box-shadow: 0 8px 16px rgba(0,0,0,.4); }
+.pal-spazio { height: 56px; }
 .pal-riga { display: flex; gap: 6px; align-items: center; }
 .pal-cerca { flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--bordo);
   background: var(--carta2); color: var(--testo); font: 600 16px var(--corpo); -webkit-appearance: none; appearance: none; }
@@ -539,7 +543,10 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .pal-attivi:empty { display: none; }
 .pal-chip { height: 28px; padding: 0 9px; border-radius: 14px; border: 1px solid var(--grigio-forte); background: var(--carta); color: var(--testo); font: 700 12px var(--corpo); cursor: pointer; }
 .pal-chip span { color: var(--testo3); font-size: 14px; margin-left: 2px; }
-.pal-pannello { max-height: 62vh; max-height: 62dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding: 6px 0 4px 0; border-top: 1px solid var(--linea); }
+/* v28.5: il pannello scorre dentro di sé; "Azzera tutto" e "Fatto" restano sempre visibili sotto */
+.pal-pannello { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid var(--linea); }
+.pal-scorre { max-height: calc(100vh - 250px); max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 230px);
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding-bottom: 4px; }
 .pal-pannello .tendine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .pal-pannello .tendina { grid-column: auto; }
 .pal-pannello .tendina.larga { grid-column: 1 / -1; }
@@ -548,9 +555,9 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .barra-filtro { display: flex; flex-direction: column; gap: 0; }
 .barra-filtro span { font-size: 13px; color: var(--testo2); }
 .barra-filtro b { color: var(--testo); }
-.barra-filtro input { width: 100%; height: 32px; margin: 0; accent-color: var(--testo); }
+.barra-filtro input { width: 100%; height: 28px; margin: 0; accent-color: var(--testo); }
 .pal-spiega { margin: 0; font-size: 12px; line-height: 1.45; color: var(--testo3); }
-.pal-azioni { display: flex; justify-content: flex-end; gap: 8px; }
+.pal-azioni { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 0 2px 0; border-top: 1px solid var(--linea); }
 .pal-azioni .chip { height: 36px; }
 
 /* Pagina della partita e registri (v28.4): sezioni che si aprono */
