@@ -518,3 +518,66 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .tendina input { width: 100%; min-width: 0; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--bordo);
   background: var(--carta2); color: var(--testo); font: 600 16px var(--corpo); -webkit-appearance: none; appearance: none; }
 .tendina input::placeholder { color: var(--testo3); font-weight: 500; font-size: 14px; }
+
+/* Palinsesto (v28.4): barra compatta (ricerca, giorno, Filtri), filtri accesi da togliere con un tocco e pannello
+   con menu, barre di quota e probabilità e ordine */
+.pal-barra { padding: 8px 16px 8px 16px; display: flex; flex-direction: column; gap: 6px; }
+.pal-riga { display: flex; gap: 6px; align-items: center; }
+.pal-cerca { flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--bordo);
+  background: var(--carta2); color: var(--testo); font: 600 16px var(--corpo); -webkit-appearance: none; appearance: none; }
+.pal-cerca::placeholder { color: var(--testo3); font-weight: 500; font-size: 14px; }
+.pal-giorno { flex: 0 0 auto; width: 96px; height: 38px; padding: 0 24px 0 10px; border-radius: 10px; border: 1px solid var(--bordo);
+  background: var(--carta2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9.5l6 6 6-6' fill='none' stroke='%23A3ADBB' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 6px center / 14px;
+  color: var(--testo); font: 600 13px var(--corpo); -webkit-appearance: none; appearance: none; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.pal-bottone { flex: 0 0 auto; height: 38px; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; border-radius: 10px;
+  border: 1px solid var(--bordo); background: var(--carta2); color: var(--testo); font: 700 13px var(--corpo); cursor: pointer; }
+.pal-bottone .ic { width: 15px; height: 15px; color: var(--testo3); }
+.pal-bottone.aperto { border-color: var(--chiaro); }
+.pal-conta:empty { display: none; }
+.pal-conta { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--testo); color: var(--fondo); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
+.pal-attivi { display: flex; flex-wrap: wrap; gap: 5px; }
+.pal-attivi:empty { display: none; }
+.pal-chip { height: 28px; padding: 0 9px; border-radius: 14px; border: 1px solid var(--grigio-forte); background: var(--carta); color: var(--testo); font: 700 12px var(--corpo); cursor: pointer; }
+.pal-chip span { color: var(--testo3); font-size: 14px; margin-left: 2px; }
+.pal-pannello { max-height: 62vh; max-height: 62dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding: 6px 0 4px 0; border-top: 1px solid var(--linea); }
+.pal-pannello .tendine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pal-pannello .tendina { grid-column: auto; }
+.pal-pannello .tendina.larga { grid-column: 1 / -1; }
+.pal-barre { display: flex; flex-direction: column; gap: 4px; }
+.pal-barre-titolo { margin-top: 4px; font-size: 10px; font-weight: 700; color: var(--testo3); text-transform: uppercase; letter-spacing: .06em; }
+.barra-filtro { display: flex; flex-direction: column; gap: 0; }
+.barra-filtro span { font-size: 13px; color: var(--testo2); }
+.barra-filtro b { color: var(--testo); }
+.barra-filtro input { width: 100%; height: 32px; margin: 0; accent-color: var(--testo); }
+.pal-spiega { margin: 0; font-size: 12px; line-height: 1.45; color: var(--testo3); }
+.pal-azioni { display: flex; justify-content: flex-end; gap: 8px; }
+.pal-azioni .chip { height: 36px; }
+
+/* Pagina della partita e registri (v28.4): sezioni che si aprono */
+.sezione { overflow: hidden; }
+.sezione-testa { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; background: none; border: 0; color: var(--testo); text-align: left; cursor: pointer; }
+.sezione-nome { flex: 0 0 auto; font-family: var(--titolo); font-size: 17px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.sezione-sunto { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--testo3); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sezione-sunto b { color: var(--testo2); }
+.sezione-corpo { padding: 0 14px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.sezione-corpo .riquadro { background: var(--interna); }
+.corpo > .titoletto { margin-top: 6px; }
+
+/* andamento delle quote: grafico a gradini, legenda, cursore e variazioni */
+.and-titolo { margin: 4px 0 0 0; font-size: 10px; font-weight: 700; color: var(--testo3); text-transform: uppercase; letter-spacing: .06em; }
+.and-box { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.and-legenda { display: flex; gap: 12px; font-size: 12px; color: var(--testo2); }
+.and-legenda i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.and-tip { min-height: 18px; font-size: 12px; color: var(--testo3); }
+.and-tip b { color: var(--testo); }
+.and-grafico { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.and-guida { stroke: var(--linea); stroke-width: 1; }
+.and-asse { fill: var(--testo3); font: 500 10px var(--corpo); }
+.and-valore { fill: var(--testo); font: 700 11px var(--corpo); }
+.and-linea { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.and-cursore { stroke: var(--chiaro); stroke-width: 1; stroke-dasharray: 3 3; }
+.and-tocco { fill: transparent; cursor: crosshair; }
+.and-variazioni { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 0 0 0; background: none; border: 0; border-top: 1px solid var(--linea); color: var(--testo2); font: 600 12px var(--corpo); text-align: left; cursor: pointer; }
+.and-variazioni span { min-width: 0; }
+.and-tabella small { font-size: 9px; color: var(--testo3); }
+.and-linee { padding: 0; flex-wrap: wrap; }
