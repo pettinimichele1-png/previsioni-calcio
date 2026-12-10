@@ -524,7 +524,10 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .pal-barra { padding: 8px 16px 8px 16px; display: flex; flex-direction: column; gap: 6px; }
 /* v28.5: la barra resta sempre in cima (fissa, non "sticky": dopo lo scorrimento automatico all'apertura l'iPhone
    a volte non la teneva ferma); in pagina la sostituisce .pal-spazio, alto quanto lei */
-.filtri.pal-barra { position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; z-index: 20; background: var(--barra); border-bottom: 1px solid var(--bordo); }
+/* v28.7: in basso, subito sopra la barra delle sezioni (--alt-nav, misurata da app.js): in cima l'iPhone la sfocava */
+.filtri.pal-barra { position: fixed; top: auto; bottom: var(--alt-nav, 80px); left: 0; right: 0; z-index: 20; background: var(--barra);
+  border-bottom: 0; border-top: 1px solid var(--bordo); }
+.pal-barra .pal-pannello { border-top: 0; padding-top: 0; padding-bottom: 6px; border-bottom: 1px solid var(--linea); }
 /* v28.6: la barra sembrava sfocata (testi grigi su grigio, ombra): sfondo pieno senza ombra e testi bianchi e netti */
 .pal-barra .pal-cerca, .pal-barra .pal-giorno, .pal-barra .pal-bottone { background-color: var(--carta); border-color: var(--grigio-forte);
   color: var(--testo); -webkit-text-fill-color: var(--testo); opacity: 1; font-weight: 700; }
