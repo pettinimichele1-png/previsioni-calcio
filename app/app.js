@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "28.7";
+  var VERSIONE_APP = "28.8";
 
   var stato = {
     dati: null,
@@ -53,7 +53,8 @@
     movRegStato: null,
     pOra: "tutte",             // palinsesto (v28.2): fascia oraria
     pCerca: "",                // palinsesto (v28.3): ricerca per nome (squadra o campionato), su tutti i giorni
-    palScorri: true            // palinsesto (v28.3): all'apertura scorre fino alle partite in corso
+    palScorri: true,           // palinsesto (v28.3): all'apertura scorre fino alle partite in corso
+    oggiScheda: "sicure"       // Oggi (v28.8): linguetta scelta
   };
 
   var schermo = document.getElementById("schermo");
@@ -2257,6 +2258,117 @@
         ' <span aria-hidden="true">×</span></button>';
     }).join("");
   }
+  // ---------------------------------------------------------------
+  //  OGGI (v28.8, richiesta dell'utente sul modello di OddAlerts): la pagina iniziale con le partite in corso,
+  //  le prossime e, a linguette, le liste più nette del giorno dalle quote di Pinnacle senza margine
+  // ---------------------------------------------------------------
+  var OGGI_SCHEDE = [["sicure", "Più sicure"], ["over", "Gol (Over 2,5)"], ["under", "Pochi gol (Under 2,5)"],
+                     ["gng", "Gol/NoGol"], ["vb", "Value bet"], ["mov", "Movimenti"]];
+  function etichettaLega(c) {
+    var n = nomeLega(c), b = bandiera(n.paese);
+    return b ? b + " " + n.nome : (n.paese ? n.nome + " · " + n.paese : n.nome);
+  }
+  // una riga della classifica: posizione, ora e campionato, squadre, e a destra l'esito con quota e probabilità
+  function rigaOggi(i, m, esito, q, p, href) {
+    var d = data(m.inizio);
+    return '<a class="oggi-riga" href="' + href + '"><span class="oggi-n">' + i + "</span>" +
+      '<span class="oggi-partita"><small>' + oraConGiorno(d) + " · " + esc(etichettaLega(m.campionato)) + "</small>" +
+      "<b>" + esc(m.casa) + "</b><b>" + esc(m.fuori) + "</b></span>" +
+      '<span class="oggi-esito"><small>' + esc(esito) + "</small><b>" + (q ? quota(q) : "–") + "</b>" +
+      (p != null ? "<i>" + pct(p) + "</i>" : "") + "</span></a>";
+  }
+  function esitoDi(m, k, nome) {
+    var mk = null;
+    (m.mercati || []).forEach(function (x) { if (x.k === k) mk = x; });
+    if (!mk) return null;
+    for (var i = 0; i < mk.esiti.length; i++) if (mk.esiti[i][0] === nome) return { nome: nome, q: mk.esiti[i][1], p: mk.esiti[i][2] };
+    return null;
+  }
+  function vistaInizio() {
+    var adesso = Date.now(), oggi = giornataDi(new Date());
+    var tutte = (stato.pal && stato.pal.partite) || [];
+    var inCorso = tutte.filter(palInCorso);
+    // da giocare: non ancora iniziate, della giornata di oggi (dalle 7 alle 7)
+    var future = tutte.filter(function (m) { return data(m.inizio).getTime() > adesso && giornataDi(data(m.inizio)) === oggi; });
+    var agg = stato.pal && stato.pal.generato ? oraDi(data(stato.pal.generato)) : "";
+    var dOggi = daChiave(oggi);
+    var html = testa("Oggi", GIORNI_LUNGHI[dOggi.getDay()] + " " + dOggi.getDate() + " " + MESI[dOggi.getMonth()] +
+                     (agg ? " · quote Pinnacle delle " + agg : ""), campana());
+    if (!stato.pal) return html + senzaPalinsesto();
+    html += '<div class="corpo">';
+    function link(m) { return "#/palinsesto/" + encodeURIComponent(m.id); }
+    function favorito(m) {
+      var p = m.pin, k = p["1"] >= p["X"] && p["1"] >= p["2"] ? "1" : p["2"] >= p["X"] ? "2" : "X";
+      return { nome: "Favorito " + k, q: p["q" + k], p: p[k] };
+    }
+    if (inCorso.length) {
+      html += '<div class="gruppo-testa"><h2>In corso</h2><span>' + inCorso.length + "</span></div>" +
+        '<section class="carta oggi-lista">' + inCorso.slice(0, 8).map(function (m, i) {
+          var f = favorito(m);
+          return rigaOggi(i + 1, m, f.nome, f.q, f.p, link(m));
+        }).join("") + "</section>";
+      if (inCorso.length > 8) html += '<a class="oggi-tutte" href="#/palinsesto">Tutte le ' + inCorso.length + " in corso nel Palinsesto</a>";
+    }
+    var prossime = future.slice().sort(function (a, b) { return a.inizio < b.inizio ? -1 : 1; }).slice(0, 3);
+    html += '<div class="gruppo-testa"><h2>Prossime</h2><span>' + future.length + " oggi da giocare</span></div>";
+    html += prossime.length ? '<section class="carta oggi-lista">' + prossime.map(function (m, i) {
+      var f = favorito(m);
+      return rigaOggi(i + 1, m, f.nome, f.q, f.p, link(m));
+    }).join("") + "</section>" : '<div class="vuoto piccolo">Per oggi non ci sono altre partite con le quote di Pinnacle.</div>';
+
+    // le linguette
+    var scheda = stato.oggiScheda || "sicure";
+    html += '<div class="gruppo-testa"><h2>I numeri del giorno</h2></div>' +
+      '<div class="riga-chip stretta oggi-schede">' + OGGI_SCHEDE.map(function (s) {
+        return '<button class="chip' + (s[0] === scheda ? " attivo" : "") + '" data-oggischeda="' + s[0] + '">' + esc(s[1]) + "</button>";
+      }).join("") + "</div>";
+    var righe = [], spiega = "";
+    if (scheda === "sicure") {
+      future.forEach(function (m) {
+        var c = [];
+        ["1", "X", "2"].forEach(function (k) { c.push({ nome: k, q: m.pin["q" + k], p: m.pin[k] }); });
+        [esitoDi(m, "ou_2.5", "Over 2,5"), esitoDi(m, "ou_2.5", "Under 2,5"), esitoDi(m, "gng", "Gol"), esitoDi(m, "gng", "NoGol")]
+          .forEach(function (e) { if (e) c.push(e); });
+        c.sort(function (a, b) { return b.p - a.p; });
+        if (c.length) righe.push({ m: m, e: c[0] });
+      });
+      spiega = "L'esito più probabile di ogni partita fra 1X2, Under/Over 2,5 e Gol/NoGol (senza la doppia chance).";
+    } else if (scheda === "over" || scheda === "under" || scheda === "gng") {
+      var k = scheda === "gng" ? "gng" : "ou_2.5", nome = scheda === "over" ? "Over 2,5" : scheda === "under" ? "Under 2,5" : "Gol";
+      future.forEach(function (m) { var e = esitoDi(m, k, nome); if (e) righe.push({ m: m, e: e }); });
+      spiega = scheda === "gng" ? "Le partite dove è più probabile che segnino tutte e due le squadre." :
+        "Le partite con la probabilità più alta di " + (scheda === "over" ? "almeno 3 gol." : "al massimo 2 gol.");
+    }
+    if (righe.length || spiega) {
+      righe.sort(function (a, b) { return b.e.p - a.e.p; });
+      html += '<p class="nota">' + spiega + " Solo partite di oggi non ancora iniziate.</p>";
+      html += righe.length ? '<section class="carta oggi-lista">' + righe.slice(0, 10).map(function (r, i) {
+        return rigaOggi(i + 1, r.m, r.e.nome, r.e.q, r.e.p, link(r.m));
+      }).join("") + "</section>" : '<div class="vuoto piccolo">Nessuna partita.</div>';
+      html += '<a class="oggi-tutte" href="#/palinsesto">Tutte le partite nel Palinsesto</a>';
+    } else if (scheda === "vb") {
+      var vb = stato.vb || {};
+      var lista = (vb.segnali || []).concat(vb.giocate || []).filter(function (g) { return giornataDi(data(g.inizio)) === oggi; });
+      html += '<p class="nota">Le value bet di oggi: segnali con notifica e prova sulla carta.</p>';
+      html += lista.length ? '<section class="carta oggi-lista">' + lista.map(function (g, i) {
+        var nomi = String(g.partita || "").split(" - ");
+        return rigaOggi(i + 1, { inizio: g.inizio, campionato: g.campionato, casa: nomi[0] || g.partita, fuori: nomi.slice(1).join(" - ") },
+          g.giocata + " su " + g.sito, g.quota, g.p_pinnacle, "#/valuebet");
+      }).join("") + "</section>" : '<div class="vuoto piccolo">Nessuna value bet oggi per ora.</div>';
+      html += '<a class="oggi-tutte" href="#/valuebet">Apri Value bet</a>';
+    } else if (scheda === "mov") {
+      var mv = ((stato.mov && stato.mov.partite) || []).filter(function (m) { return giornataDi(data(m.inizio)) >= oggi; });
+      html += '<p class="nota">Le partite in cui Pinnacle ha spostato molto un esito nelle 8 ore prima del via.</p>';
+      html += mv.length ? '<section class="carta oggi-lista">' + mv.map(function (m, i) {
+        var pt = Math.round(m.punti * 100);
+        return rigaOggi(i + 1, m, m.nome_mercato + " " + m.giocata + " " + (pt > 0 ? "+" : "−") + Math.abs(pt) + " punti", m.q_ora, m.p_ora,
+          "#/palinsesto/" + encodeURIComponent(m.id));
+      }).join("") + "</section>" : '<div class="vuoto piccolo">Nessun movimento forte oggi per ora.</div>';
+      html += '<a class="oggi-tutte" href="#/movimenti">Apri Movimenti</a>';
+    }
+    return html + "</div>";
+  }
+
   function vistaPalinsesto() {
     var tutte = stato.pal.partite || [];
     var giorni = [];
@@ -2858,7 +2970,10 @@
     var vista = "partite", html;
     // v26.5: si apre sul Palinsesto; Partite, Live, Giocate e Risultati sono
     // fuori dalla barra (sistema in pausa) ma i loro indirizzi funzionano ancora
-    if (h === "#/" || h === "#" || h === "#/palinsesto") {
+    if (h === "#/" || h === "#" || h === "#/oggi") {
+      // v28.8: l'app si apre su Oggi
+      vista = "oggi"; html = vistaInizio();
+    } else if (h === "#/palinsesto") {
       vista = "palinsesto"; html = stato.pal ? vistaPalinsesto() : senzaPalinsesto();
     } else if (h.indexOf("#/palinsesto/") === 0) {
       vista = "palinsesto"; html = stato.pal ? vistaPalPartita(decodeURIComponent(h.slice(13))) : senzaPalinsesto();
@@ -2993,6 +3108,7 @@
       stato.pOrdine = "ora"; stato.pQmin = 0; stato.pQmax = Q_ULTIMO; stato.pPmin = 0; stato.pPmax = 100;
       disegna();
     }
+    else if (el.hasAttribute("data-oggischeda")) { stato.oggiScheda = el.getAttribute("data-oggischeda"); ridisegnaFermo(); }
     else if (el.hasAttribute("data-ppannello")) { stato.pPannello = !stato.pPannello; ridisegnaFermo(); }
     else if (el.hasAttribute("data-ptogli")) { togliFiltro(el.getAttribute("data-ptogli")); aggiornaPalinsesto(); }
     else if (el.hasAttribute("data-tog")) {

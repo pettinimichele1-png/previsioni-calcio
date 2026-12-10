@@ -598,3 +598,19 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .and-variazioni span { min-width: 0; }
 .and-tabella small { font-size: 9px; color: var(--testo3); }
 .and-linee { padding: 0; flex-wrap: wrap; }
+
+/* Oggi (v28.8): classifiche a righe numerate, come le liste di OddAlerts */
+.oggi-lista { display: flex; flex-direction: column; padding: 2px 0; }
+.oggi-riga { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 14px; text-decoration: none; color: var(--testo); }
+.oggi-riga + .oggi-riga { border-top: 1px solid var(--linea); }
+.oggi-riga:active { background: var(--carta2); }
+.oggi-n { font-family: var(--titolo); font-size: 18px; font-weight: 700; color: var(--testo3); text-align: center; }
+.oggi-partita { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.oggi-partita small { font-size: 11px; font-weight: 700; color: var(--testo3); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oggi-partita b { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oggi-esito { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; max-width: 132px; }
+.oggi-esito small { font-size: 11px; font-weight: 700; color: var(--testo2); text-align: right; line-height: 1.25; }
+.oggi-esito b { font-family: var(--titolo); font-size: 22px; font-weight: 700; line-height: 1.05; }
+.oggi-esito i { font-style: normal; font-size: 11px; color: var(--testo3); }
+.oggi-schede { padding: 0; margin: 0 -16px; padding: 0 16px; }
+.oggi-tutte { align-self: flex-start; font-size: 13px; font-weight: 700; color: var(--testo2); padding: 2px; }
