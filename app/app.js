@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "28.9";
+  var VERSIONE_APP = "29.0";
 
   var stato = {
     dati: null,
@@ -2224,7 +2224,9 @@
     }).join("");
     h += salvati.map(function (x) {
       return '<span class="pal-salvato' + (filtroUguale(x.f) ? " attivo" : "") + '"><button data-ppreset="' + esc(x.id) + '">★ ' + esc(x.nome) +
-        '</button><button class="pal-elimina" data-pelimina="' + esc(x.id) + '" aria-label="Elimina il filtro ' + esc(x.nome) + '">×</button></span>';
+        '</button><button class="pal-avvisa' + (x.avvisa ? " acceso" : "") + '" data-pavvisa="' + esc(x.id) + '" aria-pressed="' + !!x.avvisa +
+        '" aria-label="Avvisami quando entrano partite nel filtro ' + esc(x.nome) + '">' + (x.avvisa ? "🔔" : "🔕") + "</button>" +
+        '<button class="pal-elimina" data-pelimina="' + esc(x.id) + '" aria-label="Elimina il filtro ' + esc(x.nome) + '">×</button></span>';
     }).join("");
     return h;
   }
@@ -2242,6 +2244,93 @@
     v.push({ id: "s" + Date.now(), nome: nome.trim().slice(0, 40), f: filtroCorrente() });
     scriviFiltriSalvati(v);
     avviso("Filtro salvato: lo trovi fra i filtri pronti.");
+  }
+  // v29.0 (sul modello di OddAlerts): avvisi. I filtri salvati con la campanella e le quote da raggiungere vanno al
+  // servizio delle notifiche; il server li controlla ogni 10 minuti dalle 10 alle 23 (~/archivio_quote/avvisi.py)
+  function avvisiQuote() {
+    var adesso = Date.now();
+    try {
+      var v = JSON.parse(localStorage.getItem("palAvvisiQuote") || "[]");
+      return (Array.isArray(v) ? v : []).filter(function (a) { return data(a.inizio).getTime() > adesso; });
+    } catch (e) { return []; }
+  }
+  function scriviAvvisiQuote(v) { try { localStorage.setItem("palAvvisiQuote", JSON.stringify(v)); } catch (e) {} }
+  function sincronizzaAvvisi(silenzioso) {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return Promise.resolve(false);
+    return navigator.serviceWorker.ready
+      .then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (iscr) {
+        if (!iscr) {
+          if (!silenzioso) avviso("Per gli avvisi attiva prima le notifiche con la campanella in alto nella pagina Oggi.");
+          return false;
+        }
+        return fetch("/api/notifiche/avvisi", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: iscr.endpoint, filtri: filtriSalvati().filter(function (x) { return x.avvisa; }),
+                                 quote: avvisiQuote() })
+        }).then(function (r) { if (!r.ok) throw new Error(r.status); return true; });
+      })
+      .catch(function () {
+        if (!silenzioso) avviso("Non sono riuscito a salvare l'avviso sul server. Controlla la connessione e riprova.");
+        return false;
+      });
+  }
+  function cambiaAvvisoFiltro(id) {
+    var v = filtriSalvati(), x = null;
+    v.forEach(function (f) { if (f.id === id) x = f; });
+    if (!x) return;
+    if (!x.avvisa && stato.notifiche !== "attive") {
+      avviso("Per gli avvisi attiva prima le notifiche con la campanella in alto nella pagina Oggi.");
+      return;
+    }
+    x.avvisa = !x.avvisa;
+    scriviFiltriSalvati(v);
+    aggiornaPalinsesto();
+    sincronizzaAvvisi().then(function (ok) {
+      if (ok) avviso(x.avvisa ? "Avviso attivo: ti scrivo quando entrano partite nuove in «" + x.nome + "» (dalle 10 alle 23, partite delle prossime 8 ore)."
+                              : "Avviso spento per «" + x.nome + "».");
+    });
+  }
+  // il riquadro nella pagina della partita: avvisami quando la quota di Pinnacle di un esito arriva a ...
+  function sezioneAvvisoQuota(m) {
+    var mie = avvisiQuote().filter(function (a) { return a.pid === m.id; });
+    var sunto = mie.length ? mie.length + (mie.length === 1 ? " avviso attivo" : " avvisi attivi") : "Quando una quota arriva dove vuoi tu";
+    return sezione("sez|" + m.id + "|avviso", false, "Avvisami sulla quota", esc(sunto), function () {
+      var opzioni = "";
+      (m.mercati || []).forEach(function (mk) {
+        mk.esiti.forEach(function (e) {
+          if (e[1]) opzioni += '<option value="' + esc(mk.k + "|" + e[0]) + '" data-q="' + e[1] + '">' + esc(mk.nome + ": " + e[0] + " (" + quota(e[1]) + ")") + "</option>";
+        });
+      });
+      var h = mie.map(function (a) {
+        return '<div class="avviso-quota"><span><b>' + esc(a.nome) + "</b> " + (a.verso === "su" ? "sale a " : "scende a ") + quota(a.soglia) +
+          '</span><button class="pal-elimina" data-qelimina="' + esc(a.id) + '" aria-label="Togli questo avviso">×</button></div>';
+      }).join("");
+      h += '<div class="avviso-form"><label class="tendina larga"><span>Esito</span><select data-qesito="1">' + opzioni + "</select></label>" +
+        '<label class="tendina"><span>Quota</span><input type="number" inputmode="decimal" step="0.01" min="1.01" data-qsoglia="1" placeholder="es. 2.00"></label>' +
+        '<button class="chip attivo" data-qnuovo="' + esc(m.id) + '">Avvisami</button></div>' +
+        '<p class="testo fioco">Quote di Pinnacle, controllate ogni 10 minuti dalle 10 alle 23. Se scrivi una quota più alta di adesso ti ' +
+        "avviso quando sale fin lì, se più bassa quando scende. Una notifica sola. Servono le notifiche attive.</p>";
+      return h;
+    });
+  }
+  function nuovoAvvisoQuota(id, bottone) {
+    var m = null;
+    ((stato.pal && stato.pal.partite) || []).forEach(function (x) { if (x.id === id) m = x; });
+    var box = bottone.closest(".sezione-corpo");
+    if (!m || !box) return;
+    var sel = box.querySelector("[data-qesito]"), inp = box.querySelector("[data-qsoglia]");
+    var soglia = parseFloat(String(inp.value).replace(",", "."));
+    var opt = sel.options[sel.selectedIndex];
+    if (!opt || !(soglia > 1)) { avviso("Scrivi la quota a cui vuoi l'avviso, per esempio 2,00."); return; }
+    if (stato.notifiche !== "attive") { avviso("Per gli avvisi attiva prima le notifiche con la campanella in alto nella pagina Oggi."); return; }
+    var pezzi = opt.value.split("|"), attuale = parseFloat(opt.getAttribute("data-q"));
+    var v = avvisiQuote();
+    v.push({ id: "q" + Date.now(), pid: m.id, k: pezzi[0], nome: pezzi.slice(1).join("|"), soglia: soglia,
+             verso: soglia >= attuale ? "su" : "giu", partita: m.casa + " - " + m.fuori, inizio: m.inizio });
+    scriviAvvisiQuote(v);
+    ridisegnaFermo();
+    sincronizzaAvvisi().then(function (ok) { if (ok) avviso("Avviso salvato: ti scrivo quando " + pezzi.slice(1).join("|") + " arriva a " + quota(soglia) + "."); });
   }
   function barra(campo, min, max, testo) {
     return '<label class="barra-filtro"><span>' + testo + ' <b data-agg="lab-' + campo + '">' + testoBarra(campo) + "</b></span>" +
@@ -2762,6 +2851,7 @@
     var pt = semplice("pt_1x2", "1X2 primo tempo", false, ["1", "X", "2"]) +
       (ptou.length ? sezioneLinee(m, "pt_ou", "Under/Over primo tempo", ptou, filtro) : "");
     html += '<h2 class="titoletto">Primo tempo</h2>' + (pt || '<p class="testo fioco">Pinnacle non quota il primo tempo di questa partita.</p>');
+    if (!r && data(m.inizio).getTime() > Date.now()) html += '<h2 class="titoletto">Avvisi</h2>' + sezioneAvvisoQuota(m);
     html += '<p class="nota">Quota = Pinnacle. Giusta e probabilità = senza il margine di Pinnacle. Nel grafico le quote di Pinnacle ' +
       "a ogni lettura in cui sono cambiate (più spesso nelle ultime 8 ore prima del via). La doppia chance è ricavata dall'1X2." +
       (filtro ? " In turchese gli esiti che passano i filtri del Palinsesto." : "") + "</p>";
@@ -3023,6 +3113,12 @@
     if (h === "#/" || h === "#" || h === "#/oggi") {
       // v28.8: l'app si apre su Oggi
       vista = "oggi"; html = vistaInizio();
+    } else if (h.indexOf("#/palinsesto/filtro/") === 0) {
+      // v29.0: dalla notifica di un filtro salvato: si applica il filtro e si va al Palinsesto
+      var fn = trovaFiltro(decodeURIComponent(h.slice(20)));
+      if (fn) { applicaFiltro(fn.f); stato.pGiorno = "tutti"; stato.pCerca = ""; }
+      h = sostituisci("#/palinsesto");
+      vista = "palinsesto"; html = stato.pal ? vistaPalinsesto() : senzaPalinsesto();
     } else if (h === "#/palinsesto") {
       vista = "palinsesto"; html = stato.pal ? vistaPalinsesto() : senzaPalinsesto();
     } else if (h.indexOf("#/palinsesto/") === 0) {
@@ -3163,12 +3259,21 @@
       var fp = trovaFiltro(el.getAttribute("data-ppreset"));
       if (fp) { applicaFiltro(fp.f); aggiornaPalinsesto(); }
     }
+    else if (el.hasAttribute("data-pavvisa")) { cambiaAvvisoFiltro(el.getAttribute("data-pavvisa")); }
+    else if (el.hasAttribute("data-qnuovo")) { nuovoAvvisoQuota(el.getAttribute("data-qnuovo"), el); }
+    else if (el.hasAttribute("data-qelimina")) {
+      var idq = el.getAttribute("data-qelimina");
+      scriviAvvisiQuote(avvisiQuote().filter(function (a) { return a.id !== idq; }));
+      ridisegnaFermo();
+      sincronizzaAvvisi(true);
+    }
     else if (el.hasAttribute("data-psalva")) { salvaFiltro(); aggiornaPalinsesto(); }
     else if (el.hasAttribute("data-pelimina")) {
       var idf = el.getAttribute("data-pelimina"), sf = trovaFiltro(idf);
       if (sf && window.confirm("Eliminare il filtro «" + sf.nome + "»?")) {
         scriviFiltriSalvati(filtriSalvati().filter(function (x) { return x.id !== idf; }));
         aggiornaPalinsesto();
+        if (sf.avvisa) sincronizzaAvvisi(true);
       }
     }
     else if (el.hasAttribute("data-ppannello")) { stato.pPannello = !stato.pPannello; ridisegnaFermo(); }
@@ -3307,7 +3412,10 @@
     if (Notification.permission === "denied") { stato.notifiche = "negate"; return ridisegnaFermo(); }
     navigator.serviceWorker.ready
       .then(function (reg) { return reg.pushManager.getSubscription(); })
-      .then(function (s) { stato.notifiche = s ? "attive" : "spente"; ridisegnaFermo(); })
+      .then(function (s) {
+        stato.notifiche = s ? "attive" : "spente"; ridisegnaFermo();
+        if (s && (filtriSalvati().some(function (x) { return x.avvisa; }) || avvisiQuote().length)) sincronizzaAvvisi(true);
+      })
       .catch(function () { stato.notifiche = "spente"; ridisegnaFermo(); });
   }
 

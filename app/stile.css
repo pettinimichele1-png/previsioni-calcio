@@ -623,3 +623,15 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .pal-salvato .pal-elimina { padding: 0 10px 0 4px; color: var(--testo3); font-size: 15px; }
 .pal-salvato.attivo { background: var(--testo); border-color: var(--testo); }
 .pal-salvato.attivo button { color: var(--fondo); }
+
+/* Avvisi (v29.0): campanella sui filtri salvati e avviso sulla quota nella pagina della partita */
+.pal-salvato .pal-avvisa { padding: 0 4px; font-size: 13px; opacity: .55; }
+.pal-salvato .pal-avvisa.acceso { opacity: 1; }
+.avviso-quota { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--linea); font-size: 13px; color: var(--testo2); }
+.avviso-quota b { color: var(--testo); }
+.avviso-quota .pal-elimina { border: 0; background: none; color: var(--testo3); font-size: 18px; padding: 0 6px; cursor: pointer; }
+.avviso-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.avviso-form .tendina.larga { grid-column: 1 / -1; }
+.avviso-form .chip { height: 36px; }
+.avviso-form .tendina { grid-column: auto; }
+.avviso-form .tendina.larga { grid-column: 1 / -1; }

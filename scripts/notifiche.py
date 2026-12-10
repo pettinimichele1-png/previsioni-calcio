@@ -94,7 +94,29 @@ def db():
               "(endpoint TEXT PRIMARY KEY, dati TEXT, creata TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS inviate "
               "(fixture_id INTEGER PRIMARY KEY, quando TEXT, spostamento REAL)")
+    # v29.0: gli avvisi scelti nell'app (filtri salvati e quote da raggiungere), per telefono; li controlla
+    # ~/archivio_quote/avvisi.py dal giro dei segnali
+    c.execute("CREATE TABLE IF NOT EXISTS avvisi (endpoint TEXT PRIMARY KEY, dati TEXT, aggiornato TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS avvisi_inviati (chiave TEXT PRIMARY KEY, quando TEXT)")
     return c
+
+
+CAMPI_FILTRO = {"pOra": str, "pLega": str, "pMercato": str, "pEsito": str, "pQmin": int, "pQmax": int,
+                "pPmin": int, "pPmax": int, "pOrdine": str}
+
+
+def pulisci_avvisi(dati):
+    """Tiene solo campi noti, testi corti e al massimo 20 filtri e 30 quote: il servizio è raggiungibile da internet."""
+    filtri, quote = [], []
+    for x in (dati.get("filtri") or [])[:20]:
+        f = x.get("f") or {}
+        filtri.append({"id": str(x.get("id", ""))[:24], "nome": str(x.get("nome", ""))[:40],
+                       "f": {k: t(f[k]) for k, t in CAMPI_FILTRO.items() if k in f and isinstance(f[k], (str, int, float))}})
+    for x in (dati.get("quote") or [])[:30]:
+        quote.append({"id": str(x.get("id", ""))[:24], "pid": str(x.get("pid", ""))[:80], "k": str(x.get("k", ""))[:24],
+                      "nome": str(x.get("nome", ""))[:24], "soglia": float(x.get("soglia") or 0),
+                      "verso": "giu" if x.get("verso") == "giu" else "su", "partita": str(x.get("partita", ""))[:80]})
+    return {"filtri": filtri, "quote": quote}
 
 
 # ---------------------------------------------------------------
@@ -425,7 +447,7 @@ class Gestore(BaseHTTPRequestHandler):
         percorso = self.path.split("?")[0]
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            if not 0 < n <= 8192:
+            if not 0 < n <= (32768 if percorso == "/api/notifiche/avvisi" else 8192):
                 raise ValueError
             dati = json.loads(self.rfile.read(n))
         except (ValueError, json.JSONDecodeError):
@@ -450,6 +472,22 @@ class Gestore(BaseHTTPRequestHandler):
             conn.commit()
             conn.close()
             return self._risposta(200, {"ok": True})
+        if percorso == "/api/notifiche/avvisi":
+            # v29.0: solo un telefono già iscritto alle notifiche può lasciare i suoi avvisi
+            conn = db()
+            try:
+                if not conn.execute("SELECT 1 FROM iscrizioni WHERE endpoint = ?", (endpoint,)).fetchone():
+                    return self._risposta(403, {"errore": "notifiche non attive su questo telefono"})
+                try:
+                    pulito = pulisci_avvisi(dati)
+                except (TypeError, ValueError, AttributeError):
+                    return self._risposta(400, {"errore": "avvisi non validi"})
+                conn.execute("INSERT OR REPLACE INTO avvisi VALUES (?,?,?)",
+                             (endpoint, json.dumps(pulito), datetime.now(timezone.utc).isoformat()))
+                conn.commit()
+            finally:
+                conn.close()
+            return self._risposta(200, {"ok": True, "filtri": len(pulito["filtri"]), "quote": len(pulito["quote"])})
         if percorso == "/api/notifiche/disiscrivi":
             conn = db()
             conn.execute("DELETE FROM iscrizioni WHERE endpoint = ?", (endpoint,))
