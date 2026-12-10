@@ -524,7 +524,14 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .pal-barra { padding: 8px 16px 8px 16px; display: flex; flex-direction: column; gap: 6px; }
 /* v28.5: la barra resta sempre in cima (fissa, non "sticky": dopo lo scorrimento automatico all'apertura l'iPhone
    a volte non la teneva ferma); in pagina la sostituisce .pal-spazio, alto quanto lei */
-.filtri.pal-barra { position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; z-index: 20; box-shadow: 0 8px 16px rgba(0,0,0,.4); }
+.filtri.pal-barra { position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; z-index: 20; background: var(--barra); border-bottom: 1px solid var(--bordo); }
+/* v28.6: la barra sembrava sfocata (testi grigi su grigio, ombra): sfondo pieno senza ombra e testi bianchi e netti */
+.pal-barra .pal-cerca, .pal-barra .pal-giorno, .pal-barra .pal-bottone { background-color: var(--carta); border-color: var(--grigio-forte);
+  color: var(--testo); -webkit-text-fill-color: var(--testo); opacity: 1; font-weight: 700; }
+.pal-barra .pal-cerca::placeholder { color: var(--testo2); -webkit-text-fill-color: var(--testo2); opacity: 1; font-weight: 600; }
+.pal-barra .pal-giorno { font-size: 15px; }
+.pal-barra .pal-bottone { font-size: 15px; }
+.pal-barra .pal-bottone .ic { color: var(--testo2); }
 .pal-spazio { height: 56px; }
 .pal-riga { display: flex; gap: 6px; align-items: center; }
 .pal-cerca { flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--bordo);
