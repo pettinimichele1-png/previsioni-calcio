@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "28.8";
+  var VERSIONE_APP = "28.9";
 
   var stato = {
     dati: null,
@@ -2196,6 +2196,53 @@
     if (k === "pt") return ["1", "X", "2", "Over", "Under"];
     return ["1", "X", "2", "1X", "12", "X2", "Gol", "NoGol", "Over", "Under"];
   }
+  // v28.9 (sul modello di OddAlerts): filtri pronti da un tocco e filtri salvati dall'utente (in questo telefono)
+  var CAMPI_FILTRO = ["pOra", "pLega", "pMercato", "pEsito", "pQmin", "pQmax", "pPmin", "pPmax", "pOrdine"];
+  var FILTRO_VUOTO = { pOra: "tutte", pLega: "tutte", pMercato: "tutti", pEsito: "tutti", pQmin: 0, pQmax: 24,
+                       pPmin: 0, pPmax: 100, pOrdine: "ora" };
+  var FILTRI_PRONTI = [
+    { id: "favorita", nome: "Favorita netta", f: { pMercato: "1x2", pPmin: 65, pOrdine: "prob" } },
+    { id: "pioggia", nome: "Pioggia di gol", f: { pMercato: "k:ou_2.5", pEsito: "Over", pPmin: 60, pOrdine: "prob" } },
+    { id: "chiuse", nome: "Partite chiuse", f: { pMercato: "k:ou_2.5", pEsito: "Under", pPmin: 55, pOrdine: "prob" } },
+    { id: "gol", nome: "Gol sicuro", f: { pMercato: "gng", pEsito: "Gol", pPmin: 60, pOrdine: "prob" } },
+    { id: "over15", nome: "Over 1,5 sicuro", f: { pMercato: "k:ou_1.5", pEsito: "Over", pPmin: 80, pOrdine: "prob" } },
+    { id: "pareggio", nome: "Pareggio probabile", f: { pMercato: "1x2", pEsito: "X", pPmin: 30, pOrdine: "prob" } },
+    { id: "quote", nome: "Quote 1,50–2,00", f: { pQmin: 5, pQmax: 10, pOrdine: "prob" } }
+  ];
+  function filtriSalvati() {
+    try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function scriviFiltriSalvati(v) { try { localStorage.setItem("palFiltri", JSON.stringify(v)); } catch (e) {} }
+  function valoreFiltro(f, c) { return f[c] !== undefined ? f[c] : FILTRO_VUOTO[c]; }
+  function applicaFiltro(f) { CAMPI_FILTRO.forEach(function (c) { stato[c] = valoreFiltro(f, c); }); }
+  function filtroUguale(f) { return CAMPI_FILTRO.every(function (c) { return valoreFiltro(f, c) === stato[c]; }); }
+  function filtroCorrente() { var f = {}; CAMPI_FILTRO.forEach(function (c) { f[c] = stato[c]; }); return f; }
+  function rigaPronti() {
+    var salvati = filtriSalvati();
+    var h = FILTRI_PRONTI.map(function (x) {
+      return '<button class="chip' + (filtroUguale(x.f) ? " attivo" : "") + '" data-ppreset="' + x.id + '">' + esc(x.nome) + "</button>";
+    }).join("");
+    h += salvati.map(function (x) {
+      return '<span class="pal-salvato' + (filtroUguale(x.f) ? " attivo" : "") + '"><button data-ppreset="' + esc(x.id) + '">★ ' + esc(x.nome) +
+        '</button><button class="pal-elimina" data-pelimina="' + esc(x.id) + '" aria-label="Elimina il filtro ' + esc(x.nome) + '">×</button></span>';
+    }).join("");
+    return h;
+  }
+  function trovaFiltro(id) {
+    var tutti = FILTRI_PRONTI.concat(filtriSalvati());
+    for (var i = 0; i < tutti.length; i++) if (tutti[i].id === id) return tutti[i];
+    return null;
+  }
+  function salvaFiltro() {
+    var proposta = filtriAccesi().map(function (a) { return a[1]; }).join(", ");
+    if (!proposta) { avviso("Prima scegli almeno un filtro (mercato, quota, probabilità...)."); return; }
+    var nome = window.prompt("Nome del filtro", proposta.slice(0, 40));
+    if (!nome || !nome.trim()) return;
+    var v = filtriSalvati();
+    v.push({ id: "s" + Date.now(), nome: nome.trim().slice(0, 40), f: filtroCorrente() });
+    scriviFiltriSalvati(v);
+    avviso("Filtro salvato: lo trovi fra i filtri pronti.");
+  }
   function barra(campo, min, max, testo) {
     return '<label class="barra-filtro"><span>' + testo + ' <b data-agg="lab-' + campo + '">' + testoBarra(campo) + "</b></span>" +
       '<input type="range" min="' + min + '" max="' + max + '" step="1" value="' + stato[campo] + '" data-prange="' + campo + '"></label>';
@@ -2224,7 +2271,9 @@
     html = html.replace('<div class="pal-riga">', function (x) { return chip + x; });
     if (stato.pPannello) {
       var opEsiti = [["tutti", "Tutti gli esiti"]].concat(esitiDelMercato().map(function (x) { return [x, x]; }));
-      pannello = '<div class="pal-pannello"><div class="pal-scorre"><div class="tendine">' +
+      pannello = '<div class="pal-pannello"><div class="pal-scorre">' +
+        '<div class="pal-barre-titolo">Filtri pronti e salvati</div><div class="pal-pronti" data-agg="pronti">' + rigaPronti() + "</div>" +
+        '<div class="tendine">' +
         tendina("pMercato", "Mercato", opMerc) + tendina("pEsito", "Esito", opEsiti) +
         tendina("pOra", "Orario", P_ORE) + tendina("pOrdine", "Ordine", P_ORDINI) +
         tendina("pLega", "Campionato", opLeghe, true) + "</div>" +
@@ -2233,7 +2282,8 @@
         '<div class="pal-barre-titolo">Probabilità</div>' + barra("pPmin", 0, 95, "Minima") + barra("pPmax", 5, 100, "Massima") +
         "</div>" + '<p class="pal-spiega">Restano le partite con almeno un esito che rispetta tutti i filtri insieme; sotto ogni ' +
         "partita gli esiti che passano. Per la doppia chance conta la quota giusta.</p></div>" +
-        '<div class="pal-azioni"><button class="chip leggero" data-pazzera="1">Azzera tutto</button>' +
+        '<div class="pal-azioni"><button class="chip leggero" data-psalva="1">Salva filtro</button>' +
+        '<button class="chip leggero" data-pazzera="1">Azzera</button>' +
         '<button class="chip attivo" data-ppannello="1">Fatto</button></div></div>';
     }
     // v28.7: la barra sta in basso, sopra quella delle sezioni (in alto l'iPhone la sfocava); il pannello si apre verso l'alto
@@ -3109,6 +3159,18 @@
       disegna();
     }
     else if (el.hasAttribute("data-oggischeda")) { stato.oggiScheda = el.getAttribute("data-oggischeda"); ridisegnaFermo(); }
+    else if (el.hasAttribute("data-ppreset")) {
+      var fp = trovaFiltro(el.getAttribute("data-ppreset"));
+      if (fp) { applicaFiltro(fp.f); aggiornaPalinsesto(); }
+    }
+    else if (el.hasAttribute("data-psalva")) { salvaFiltro(); aggiornaPalinsesto(); }
+    else if (el.hasAttribute("data-pelimina")) {
+      var idf = el.getAttribute("data-pelimina"), sf = trovaFiltro(idf);
+      if (sf && window.confirm("Eliminare il filtro «" + sf.nome + "»?")) {
+        scriviFiltriSalvati(filtriSalvati().filter(function (x) { return x.id !== idf; }));
+        aggiornaPalinsesto();
+      }
+    }
     else if (el.hasAttribute("data-ppannello")) { stato.pPannello = !stato.pPannello; ridisegnaFermo(); }
     else if (el.hasAttribute("data-ptogli")) { togliFiltro(el.getAttribute("data-ptogli")); aggiornaPalinsesto(); }
     else if (el.hasAttribute("data-tog")) {

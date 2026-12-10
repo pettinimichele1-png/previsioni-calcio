@@ -614,3 +614,12 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .oggi-esito i { font-style: normal; font-size: 11px; color: var(--testo3); }
 .oggi-schede { padding: 0; margin: 0 -16px; padding: 0 16px; }
 .oggi-tutte { align-self: flex-start; font-size: 13px; font-weight: 700; color: var(--testo2); padding: 2px; }
+
+/* Palinsesto (v28.9): filtri pronti e salvati */
+.pal-pronti { display: flex; flex-wrap: wrap; gap: 6px; }
+.pal-pronti .chip { height: 32px; padding: 0 11px; font-size: 12px; }
+.pal-salvato { display: inline-flex; align-items: stretch; height: 32px; border-radius: 16px; border: 1px solid var(--bordo); background: var(--carta2); overflow: hidden; }
+.pal-salvato button { border: 0; background: none; color: var(--testo); font: 700 12px var(--corpo); padding: 0 6px 0 11px; cursor: pointer; }
+.pal-salvato .pal-elimina { padding: 0 10px 0 4px; color: var(--testo3); font-size: 15px; }
+.pal-salvato.attivo { background: var(--testo); border-color: var(--testo); }
+.pal-salvato.attivo button { color: var(--fondo); }
