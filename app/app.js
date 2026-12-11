@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "29.5";
+  var VERSIONE_APP = "29.6";
 
   var stato = {
     dati: null,
@@ -2958,7 +2958,7 @@
                      ggOggi.length + " nella prova sulla carta");
     html += '<div class="corpo"><h2 class="titoletto">Segnali con notifica</h2>' +
       '<section class="riquadro carta">' + vbConti(ss, mie) +
-      '<p class="testo fioco">Regole: Sisal, Eurobet, Betflag, bwin o William Hill pagano dal 7% al 40% sopra il prezzo giusto di Pinnacle (fino alla v29.0 al 20%), ' +
+      '<p class="testo fioco">Regole: un sito italiano qualsiasi paga dal 7% al 40% sopra il prezzo giusto di Pinnacle (fino alla v29.5 solo Sisal, Eurobet, Betflag, bwin o William Hill; fino alla v29.0 al 20%), ' +
       "quota fino a 3,00, partita fra 15 minuti e 8 ore; 1X2, Under/Over 2,5, Gol/NoGol. Dalla v27.8 il sito deve pagare anche più " +
       "della media degli altri bookmaker, e se la sua quota è appena salita di colpo (più del 5%) si aspetta il giro dopo. Arriva la notifica: gioca solo " +
       "se il sito paga ancora almeno la quota minima.</p></section>";
@@ -2967,7 +2967,7 @@
     // v29.3 (richiesta dell'utente): siti rimasti indietro dopo un movimento di Pinnacle, contati a parte
     html += '<h2 class="titoletto">Siti in ritardo</h2><section class="riquadro carta">' + vbConti(rr, mie) +
       '<p class="testo fioco">Dalla v29.3. Dal giro prima (10 minuti) Pinnacle ha reso un esito più probabile di almeno 3 punti, ' +
-      "e un sito italiano qualsiasi paga ancora almeno il 3% sopra il nuovo prezzo giusto (fino al 40%): di solito si adegua in " +
+      "e un sito italiano qualsiasi paga ancora almeno il 7% sopra il nuovo prezzo giusto (fino alla v29.5 il 3%; massimo 40%): di solito si adegua in " +
       "15-20 minuti. 1X2, Under/Over 2,5, Gol/NoGol, partita fra 15 minuti e 8 ore. Contati a parte per vedere se reggono.</p></section>";
     if (!rrOggi.length) html += '<div class="vuoto piccolo">Nessun sito in ritardo oggi per ora.</div>';
     rrOggi.forEach(function (g) { html += vbRitardoScheda(g, mie); });
