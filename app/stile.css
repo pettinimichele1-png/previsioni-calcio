@@ -635,3 +635,9 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .avviso-form .chip { height: 36px; }
 .avviso-form .tendina { grid-column: auto; }
 .avviso-form .tendina.larga { grid-column: 1 / -1; }
+/* v29.4: siti italiani con valore, dal migliore */
+.siti-valore { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0 2px 0; font-size: 13px; color: var(--testo2); }
+.siti-valore small { flex-basis: 100%; font-size: 11px; font-weight: 700; color: var(--testo3); text-transform: uppercase; letter-spacing: .06em; }
+.siti-valore span { white-space: nowrap; }
+.siti-valore b { color: var(--testo); }
+.siti-valore i { font-style: normal; }

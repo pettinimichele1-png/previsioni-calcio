@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "29.3";
+  var VERSIONE_APP = "29.4";
 
   var stato = {
     dati: null,
@@ -2906,6 +2906,16 @@
     return '<button class="chip leggero' + (si ? " attivo" : "") + '" data-vbflag="' + esc(g.id) + '">' +
       (si ? "✓ L'ho giocata" : "L'ho giocata") + "</button>";
   }
+  // v29.4 (richiesta dell'utente): tutti i siti italiani che pagano almeno il 3% sopra il giusto, dal migliore.
+  // Voci [sito, quota, vantaggio] nelle value bet, [giocata, sito, quota, vantaggio] nei movimenti
+  function sitiValore(lista, titolo) {
+    if (!lista || !lista.length) return "";
+    return '<div class="siti-valore"><small>' + esc(titolo) + "</small>" + lista.map(function (x) {
+      var conGiocata = x.length > 3, v = x[x.length - 1], q = x[x.length - 2];
+      return "<span>" + (conGiocata ? esc(x[0]) + " su " : "") + esc(x[conGiocata ? 1 : 0]) + " <b>" + quota(q) +
+        '</b> <i class="turchese">' + pctSegno(v) + "</i></span>";
+    }).join("") + "</div>";
+  }
   function vbScheda(g, mie, vant, nota) {
     var d = data(g.inizio);
     return '<section class="riquadro carta"><div class="riga"><div class="ora"><b>' + esc(dataBreve(d)) + " " + oraDi(d) +
@@ -2915,6 +2925,7 @@
       '<span class="c nome">' + esc(g.giocata) + " su " + esc(g.sito) + '</span><span class="c dx forte">' + quota(g.quota) +
       '</span><span class="c dx">' + quota(g.p_pinnacle ? 1 / g.p_pinnacle : null) + '</span><span class="c dx turchese">' +
       pctSegno(vant) + "</span></div>" +
+      sitiValore(g.siti_valore, "Siti italiani dal +3%, quando è stata trovata") +
       '<p class="testo fioco">' + nota + (g.clv != null ? " · CLV " + pctSegno(g.clv) : "") + "</p>" +
       '<div class="riga-chip stretta">' + vbBottone(g, mie) + "</div></section>";
   }
@@ -3067,7 +3078,10 @@
       '<p class="testo fioco">Pinnacle ' + (d.getTime() <= Date.now() ? "all'ultima lettura prima del via" : "adesso") +
       " (" + oraDi(data(m.letta)) + "): " + adesso +
       (m.q_sito ? "<br>Miglior sito italiano su " + esc(m.giocata) + ": <b>" + quota(m.q_sito) + "</b> su " + esc(m.sito) +
-        " (" + pctSegno(m.v_sito) + " sul giusto)" : "") + "</p></section>";
+        " (" + pctSegno(m.v_sito) + " sul giusto)" : "") + "</p>" +
+      (m.siti_valore && d.getTime() > Date.now() ? (m.siti_valore.length ?
+        sitiValore(m.siti_valore, "Siti italiani in ritardo, dal +3% sul nuovo giusto") :
+        '<p class="testo fioco">Nessun sito italiano in ritardo (dal +3%).</p>') : "") + "</section>";
   }
   function vistaMovimenti() {
     var mv = stato.mov;
