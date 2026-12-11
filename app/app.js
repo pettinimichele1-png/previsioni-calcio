@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "29.7";
+  var VERSIONE_APP = "29.8";
 
   var stato = {
     dati: null,
@@ -2487,8 +2487,9 @@
       html += '<a class="oggi-tutte" href="#/palinsesto">Tutte le partite nel Palinsesto</a>';
     } else if (scheda === "vb") {
       var vb = stato.vb || {};
-      var lista = (vb.segnali || []).concat(vb.ritardi || [], vb.altri_segnali || [], vb.altri_ritardi || [], vb.giocate || []).filter(function (g) { return giornataDi(data(g.inizio)) === oggi; });
-      html += '<p class="nota">Le value bet di oggi: segnali con notifica e prova sulla carta.</p>';
+      // v29.7: senza la prova sulla carta, la più recente in cima
+      var lista = vbOrdina(vbVoci(vb).filter(function (x) { return giornataDi(data(x.inizio)) === oggi; })).map(function (x) { return x.g; });
+      html += '<p class="nota">Le value bet di oggi: segnali, siti in ritardo e altri mercati.</p>';
       html += lista.length ? '<section class="carta oggi-lista">' + lista.map(function (g, i) {
         var nomi = String(g.partita || "").split(" - ");
         return rigaOggi(i + 1, { inizio: g.inizio, campionato: g.campionato, casa: nomi[0] || g.partita, fuori: nomi.slice(1).join(" - ") },
@@ -2886,12 +2887,13 @@
       '</span><span class="c dx">' + (chiuse.length ? vinte + " su " + chiuse.length : "–") +
       '</span><span class="c dx turchese">' + (chiuse.length ? pctSegno(somma / chiuse.length) : "–") + "</span>";
   }
-  function vbConti(gg, mie) {
+  function vbConti(gg, mie, tipi) {
     var mine = gg.filter(function (g) { return g.id && mie[g.id]; });
     var conClv = gg.filter(function (g) { return g.clv != null; });
     var clv = conClv.length ? conClv.reduce(function (a, g) { return a + g.clv; }, 0) / conClv.length : null;
     return '<div class="tabella"><span class="ti"></span><span class="ti dx">Giocate</span><span class="ti dx">Vinte</span>' +
-      '<span class="ti dx">Rend.</span>' + vbRiga("Tutte", gg) + vbRiga("Giocate da me", mine) + "</div>" +
+      '<span class="ti dx">Rend.</span>' + vbRiga("Tutte", gg) +
+      (tipi || []).map(function (t) { return vbRiga(t[0], t[1]); }).join("") + vbRiga("Giocate da me", mine) + "</div>" +
       '<p class="testo fioco">Rendimento = guadagno medio per 1 € giocato su ogni giocata finita. Contro l\'ultima quota di ' +
       "Pinnacle prima del via (CLV): <b>" + (clv == null ? "–" : pctSegno(clv)) + "</b>" +
       (conClv.length ? " su " + conClv.length : "") + ".</p>";
@@ -2927,10 +2929,11 @@
     return palEsiste(id) ? '<a class="verdetto nome-partita link-partita" href="#/palinsesto/' + encodeURIComponent(id) + '">' +
       esc(testo) + ' <span class="apri">quote e grafico ›</span></a>' : '<div class="verdetto nome-partita">' + esc(testo) + "</div>";
   }
-  function vbScheda(g, mie, vant, nota) {
+  function vbScheda(g, mie, vant, nota, tipo) {
     var d = data(g.inizio);
     return '<section class="riquadro carta"><div class="riga"><div class="ora"><b>' + esc(dataBreve(d)) + " " + oraDi(d) +
-      "</b><span>" + esc(g.campionato) + "</span></div><div class=\"etichette\">" + vbEsito(g) + "</div></div>" +
+      "</b><span>" + esc(g.campionato) + "</span></div><div class=\"etichette\">" +
+      (tipo ? '<span class="badge">' + esc(tipo) + "</span>" : "") + vbEsito(g) + "</div></div>" +
       nomePartita(g.partita, g.pid) +
       '<div class="tabella"><span class="ti">Giocata</span><span class="ti dx">Quota</span><span class="ti dx">Giusta</span><span class="ti dx">Vant.</span>' +
       '<span class="c nome">' + esc(g.giocata) + " su " + esc(g.sito) + '</span><span class="c dx forte">' + quota(g.quota) +
@@ -2944,66 +2947,59 @@
     var vb = stato.vb;
     if (!vb) return testa("Value bet", "") + senzaPalinsesto();
     var mie = vbMie();
-    var gg = vb.giocate || [], ss = vb.segnali || [], rr = vb.ritardi || [];
-    var aa = (vb.altri_segnali || []).concat(vb.altri_ritardi || []);   // v29.5
+    // v29.7 (richiesta dell'utente): segnali, siti in ritardo e altri mercati in una lista sola; la prova sulla carta
+    // non si mostra più (gira ancora e resta in valuebet.json -> giocate)
+    var voci = vbVoci(vb), tutte = voci.map(function (x) { return x.g; });
+    function delTipo(t) { return voci.filter(function (x) { return x.tipo === t; }).map(function (x) { return x.g; }); }
     // v28.4 (richiesta dell'utente): in pagina solo la giornata di oggi (dalle 7 alle 7), le altre nel registro;
-    // i conteggi in cima restano su tutta la prova
+    // i conteggi in cima restano su tutto
     var oggi = giornataDi(new Date());
-    function diOggi(g) { return giornataDi(data(g.inizio)) === oggi; }
-    var ssOggi = ss.filter(diOggi), ggOggi = gg.filter(diOggi), rrOggi = rr.filter(diOggi), aaOggi = aa.filter(diOggi);
-    var passate = ss.length - ssOggi.length + gg.length - ggOggi.length + rr.length - rrOggi.length + aa.length - aaOggi.length;
-    var html = testa("Value bet", "Oggi " + ssOggi.length + (ssOggi.length === 1 ? " segnale" : " segnali") + " · " +
-                     (rrOggi.length ? rrOggi.length + " in ritardo · " : "") +
-                     (aaOggi.length ? aaOggi.length + " altri mercati · " : "") +
-                     ggOggi.length + " nella prova sulla carta");
-    html += '<div class="corpo"><h2 class="titoletto">Segnali con notifica</h2>' +
-      '<section class="riquadro carta">' + vbConti(ss, mie) +
-      '<p class="testo fioco">Regole: un sito italiano qualsiasi paga dal 7% al 40% sopra il prezzo giusto di Pinnacle (fino alla v29.5 solo Sisal, Eurobet, Betflag, bwin o William Hill; fino alla v29.0 al 20%), ' +
-      "quota fino a 3,00, partita fra 15 minuti e 8 ore; 1X2, Under/Over 2,5, Gol/NoGol. Dalla v27.8 il sito deve pagare anche più " +
-      "della media degli altri bookmaker, e se la sua quota è appena salita di colpo (più del 5%) si aspetta il giro dopo. Arriva la notifica: gioca solo " +
-      "se il sito paga ancora almeno la quota minima.</p></section>";
-    if (!ssOggi.length) html += '<div class="vuoto piccolo">Nessun segnale oggi per ora. La ricerca gira ogni 10 minuti dalle 8 alle 23.</div>';
-    ssOggi.forEach(function (g) { html += vbSegnaleScheda(g, mie); });
-    // v29.3 (richiesta dell'utente): siti rimasti indietro dopo un movimento di Pinnacle, contati a parte
-    html += '<h2 class="titoletto">Siti in ritardo</h2><section class="riquadro carta">' + vbConti(rr, mie) +
-      '<p class="testo fioco">Dalla v29.3. Dal giro prima (10 minuti) Pinnacle ha reso un esito più probabile di almeno 3 punti, ' +
-      "e un sito italiano qualsiasi paga ancora almeno il 7% sopra il nuovo prezzo giusto (fino alla v29.5 il 3%; massimo 40%): di solito si adegua in " +
-      "15-20 minuti. 1X2, Under/Over 2,5, Gol/NoGol, partita fra 15 minuti e 8 ore. Contati a parte per vedere se reggono.</p></section>";
-    if (!rrOggi.length) html += '<div class="vuoto piccolo">Nessun sito in ritardo oggi per ora.</div>';
-    rrOggi.forEach(function (g) { html += vbRitardoScheda(g, mie); });
-    // v29.5 (richiesta dell'utente): gli altri mercati con Pinnacle, sulle quote scaricate ogni 2 ore
-    html += '<h2 class="titoletto">Altri mercati</h2><section class="riquadro carta">' + vbConti(aa, mie) +
-      '<p class="testo fioco">Dalla v29.5. Under/Over di tutte le linee, 1X2 e Under/Over del 1° tempo, doppia chance (giusta dall\'1X2 di Pinnacle). ' +
-      "Si controllano ogni 2 ore, dalle 10:20 alle 22:20, sulle quote già scaricate per il Palinsesto (nessuna richiesta in più): " +
-      "le quote possono essere già cambiate, controlla sempre la quota minima. Stesse regole dei segnali e dei siti in ritardo " +
-      "(il ritardo si misura sullo scarico di 2 ore prima). Contati a parte.</p></section>";
-    if (!aaOggi.length) html += '<div class="vuoto piccolo">Nessuna value bet sugli altri mercati oggi per ora.</div>';
-    aaOggi.forEach(function (g) { html += vbAltroScheda(g, mie); });
-    html += '<h2 class="titoletto">Prova sulla carta</h2><section class="riquadro carta">' + vbConti(gg, mie) +
-      '<p class="testo fioco">Regole: il miglior sito italiano paga dal 5% al 40% sopra il prezzo giusto di Pinnacle (fino alla v29.0 al 15%), ' +
-      "probabilità almeno 20%, entro 8 ore dal via, solo 1, X e Over 2,5; dalla v27.8 anche sopra la media degli altri bookmaker " +
-      "e senza quote appena salite di colpo. Verdetto dopo 100 giocate controllate.</p></section>";
-    if (!ggOggi.length) {
-      html += '<div class="vuoto piccolo">Nessuna value bet oggi per ora. La ricerca gira più volte al giorno.</div>';
-    }
-    ggOggi.forEach(function (g) { html += vbSchedaProva(g, mie); });
+    var diOggi = vbOrdina(voci.filter(function (x) { return giornataDi(data(x.inizio)) === oggi; }));
+    var passate = voci.length - diOggi.length;
+    var html = testa("Value bet", "Oggi " + diOggi.length + (diOggi.length === 1 ? " giocata" : " giocate") + ", la più recente in cima");
+    html += '<div class="corpo"><section class="riquadro carta">' +
+      vbConti(tutte, mie, [["Segnali", delTipo("s")], ["Siti in ritardo", delTipo("r")], ["Altri mercati", delTipo("a")]]) +
+      '<p class="testo fioco">Regole: un sito italiano qualsiasi paga dal 7% al 40% sopra il prezzo giusto di Pinnacle, quota fino a 3,00, ' +
+      "partita fra 15 minuti e 8 ore; il sito deve pagare anche più della media degli altri bookmaker, e se la sua quota è appena " +
+      "salita di colpo (più del 5%) si aspetta il giro dopo. <b>Segnale</b>: 1X2, Under/Over 2,5, Gol/NoGol, controllati ogni 10 minuti " +
+      "dalle 8 alle 23. <b>Sito in ritardo</b>: Pinnacle ha appena reso l'esito più probabile di almeno 3 punti e il sito non si è ancora " +
+      "adeguato (di solito lo fa in 15-20 minuti). <b>Altri mercati</b>: Under/Over di tutte le linee, 1° tempo e doppia chance, " +
+      "controllati ogni 2 ore sulle quote già scaricate: possono essere già cambiate. Gioca solo se il sito paga ancora almeno la quota minima.</p></section>";
+    if (!diOggi.length) html += '<div class="vuoto piccolo">Nessuna value bet oggi per ora. La ricerca gira ogni 10 minuti dalle 8 alle 23.</div>';
+    diOggi.forEach(function (x) { html += vbVoce(x, mie); });
     html += linkRegistro("#/valuebet/registro", passate ? passate + (passate === 1 ? " giocata" : " giocate") +
       " dei giorni passati, con il risultato" : "Ancora niente: le giocate passano qui finita la giornata");
     return html + "</div>";
   }
-  function vbSegnaleScheda(g, mie) {
+  function vbSegnaleScheda(g, mie, tipo) {
     var prima = g.minuti_al_via < 90 ? g.minuti_al_via + " minuti" : Math.round(g.minuti_al_via / 60) + " ore";
     return vbScheda(g, mie, g.vantaggio, "Trovata alle " + oraDi(data(g.trovato)) + ", " + prima +
-      " prima del via · gioca solo da <b>" + quota(g.quota_minima) + "</b> in su");
+      " prima del via · gioca solo da <b>" + quota(g.quota_minima) + "</b> in su", tipo);
   }
-  function vbRitardoScheda(g, mie) {
+  function vbRitardoScheda(g, mie, tipo) {
     var prima = g.minuti_al_via < 90 ? g.minuti_al_via + " minuti" : Math.round(g.minuti_al_via / 60) + " ore";
     return vbScheda(g, mie, g.vantaggio, "Pinnacle da " + quota(g.quota_pinnacle_prima) + " a " + quota(g.quota_pinnacle) +
       " · trovata alle " + oraDi(data(g.trovato)) + ", " + prima + " prima del via · gioca solo da <b>" +
-      quota(g.quota_minima) + "</b> in su");
+      quota(g.quota_minima) + "</b> in su", tipo);
   }
-  function vbAltroScheda(g, mie) {
-    return g.quota_pinnacle_prima != null ? vbRitardoScheda(g, mie) : vbSegnaleScheda(g, mie);
+  function vbAltroScheda(g, mie, tipo) {
+    return g.quota_pinnacle_prima != null ? vbRitardoScheda(g, mie, tipo && tipo + " · ritardo") : vbSegnaleScheda(g, mie, tipo);
+  }
+  // v29.7 (richiesta dell'utente): una lista sola, ogni giocata con l'etichetta del tipo, la più recente in cima
+  function vbVoci(vb) {
+    function tipo(t) { return function (g) { return { tipo: t, g: g, inizio: g.inizio }; }; }
+    return (vb.segnali || []).map(tipo("s")).concat((vb.ritardi || []).map(tipo("r")),
+      (vb.altri_segnali || []).concat(vb.altri_ritardi || []).map(tipo("a")));
+  }
+  function vbOrdina(voci) {
+    return voci.slice().sort(function (a, b) {
+      var x = a.g.trovato || a.g.inizio || "", y = b.g.trovato || b.g.inizio || "";
+      return x < y ? 1 : x > y ? -1 : 0;
+    });
+  }
+  function vbVoce(x, mie) {
+    return x.tipo === "s" ? vbSegnaleScheda(x.g, mie, "Segnale") : x.tipo === "r" ? vbRitardoScheda(x.g, mie, "Sito in ritardo") :
+      vbAltroScheda(x.g, mie, "Altri mercati");
   }
   function vbSchedaProva(g, mie) {
     return vbScheda(g, mie, g.vantaggio_pinnacle, "Trovata alle " + oraDi(data(g.trovata)) + " del " + dataBreve(data(g.trovata)) +
@@ -3034,33 +3030,19 @@
     var vb = stato.vb;
     if (!vb) return indietro + senzaPalinsesto();
     var mie = vbMie();
-    var tutte = (vb.segnali || []).map(function (g) { return { tipo: "s", g: g, inizio: g.inizio }; })
-      .concat((vb.ritardi || []).map(function (g) { return { tipo: "r", g: g, inizio: g.inizio }; }))
-      .concat((vb.altri_segnali || []).concat(vb.altri_ritardi || []).map(function (g) { return { tipo: "a", g: g, inizio: g.inizio }; }))
-      .concat((vb.giocate || []).map(function (g) { return { tipo: "p", g: g, inizio: g.inizio }; }));
-    var giorni = perGiornata(tutte);
+    // v29.7: una lista sola per giornata, senza la prova sulla carta (come la pagina Value bet)
+    var giorni = perGiornata(vbVoci(vb));
     var html = indietro + testa("Registro value bet", "Le giornate passate, dalle 7 alle 7 del giorno dopo");
     html += '<div class="corpo">';
     if (!giorni.length) html += '<div class="vuoto piccolo">Ancora nessuna giornata passata.</div>';
     giorni.forEach(function (gr, i) {
-      var ss = gr.voci.filter(function (x) { return x.tipo === "s"; }).map(function (x) { return x.g; });
-      var gg = gr.voci.filter(function (x) { return x.tipo === "p"; }).map(function (x) { return x.g; });
-      var rr = gr.voci.filter(function (x) { return x.tipo === "r"; }).map(function (x) { return x.g; });
-      var aa = gr.voci.filter(function (x) { return x.tipo === "a"; }).map(function (x) { return x.g; });
-      var chiuse = ss.concat(rr, aa, gg).filter(function (g) { return g.guadagno != null && !g.annullata; });
+      var tutte = gr.voci.map(function (x) { return x.g; });
+      var chiuse = tutte.filter(function (g) { return g.guadagno != null && !g.annullata; });
       var vinte = chiuse.filter(function (g) { return g.vinta; }).length;
-      var sunto = [ss.length ? ss.length + (ss.length === 1 ? " segnale" : " segnali") : "",
-                   rr.length ? rr.length + (rr.length === 1 ? " sito in ritardo" : " siti in ritardo") : "",
-                   aa.length ? aa.length + " altri mercati" : "",
-                   gg.length ? gg.length + " sulla carta" : "",
+      var sunto = [tutte.length + (tutte.length === 1 ? " giocata" : " giocate"),
                    chiuse.length ? "vinte " + vinte + " su " + chiuse.length : ""].filter(Boolean).join(" · ");
       html += sezione("vbr|" + gr.k, i === 0, esc(titoloGiornata(gr.k)), esc(sunto), function () {
-        var h = "";
-        if (ss.length) h += '<h3 class="and-titolo">Segnali con notifica</h3>' + ss.map(function (g) { return vbSegnaleScheda(g, mie); }).join("");
-        if (rr.length) h += '<h3 class="and-titolo">Siti in ritardo</h3>' + rr.map(function (g) { return vbRitardoScheda(g, mie); }).join("");
-        if (aa.length) h += '<h3 class="and-titolo">Altri mercati</h3>' + aa.map(function (g) { return vbAltroScheda(g, mie); }).join("");
-        if (gg.length) h += '<h3 class="and-titolo">Prova sulla carta</h3>' + gg.map(function (g) { return vbSchedaProva(g, mie); }).join("");
-        return h;
+        return vbOrdina(gr.voci).map(function (x) { return vbVoce(x, mie); }).join("");
       });
     });
     return html + "</div>";
