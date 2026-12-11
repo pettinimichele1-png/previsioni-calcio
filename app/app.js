@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "29.1";
+  var VERSIONE_APP = "29.2";
 
   var stato = {
     dati: null,
@@ -2246,7 +2246,7 @@
     avviso("Filtro salvato: lo trovi fra i filtri pronti.");
   }
   // v29.0 (sul modello di OddAlerts): avvisi. I filtri salvati con la campanella e le quote da raggiungere vanno al
-  // servizio delle notifiche; il server li controlla ogni 10 minuti dalle 10 alle 23 (~/archivio_quote/avvisi.py)
+  // servizio delle notifiche; il server li controlla ogni 10 minuti dalle 8 alle 23 (~/archivio_quote/avvisi.py)
   function avvisiQuote() {
     var adesso = Date.now();
     try {
@@ -2287,7 +2287,7 @@
     scriviFiltriSalvati(v);
     aggiornaPalinsesto();
     sincronizzaAvvisi().then(function (ok) {
-      if (ok) avviso(x.avvisa ? "Avviso attivo: ti scrivo quando entrano partite nuove in «" + x.nome + "» (dalle 10 alle 23, partite delle prossime 8 ore)."
+      if (ok) avviso(x.avvisa ? "Avviso attivo: ti scrivo quando entrano partite nuove in «" + x.nome + "» (dalle 8 alle 23, partite delle prossime 8 ore)."
                               : "Avviso spento per «" + x.nome + "».");
     });
   }
@@ -2309,7 +2309,7 @@
       h += '<div class="avviso-form"><label class="tendina larga"><span>Esito</span><select data-qesito="1">' + opzioni + "</select></label>" +
         '<label class="tendina"><span>Quota</span><input type="number" inputmode="decimal" step="0.01" min="1.01" data-qsoglia="1" placeholder="es. 2.00"></label>' +
         '<button class="chip attivo" data-qnuovo="' + esc(m.id) + '">Avvisami</button></div>' +
-        '<p class="testo fioco">Quote di Pinnacle, controllate ogni 10 minuti dalle 10 alle 23. Se scrivi una quota più alta di adesso ti ' +
+        '<p class="testo fioco">Quote di Pinnacle, controllate ogni 10 minuti dalle 8 alle 23. Se scrivi una quota più alta di adesso ti ' +
         "avviso quando sale fin lì, se più bassa quando scende. Una notifica sola. Servono le notifiche attive.</p>";
       return h;
     });
@@ -2937,7 +2937,7 @@
       "quota fino a 3,00, partita fra 15 minuti e 8 ore; 1X2, Under/Over 2,5, Gol/NoGol. Dalla v27.8 il sito deve pagare anche più " +
       "della media degli altri bookmaker, e se la sua quota è appena salita di colpo (più del 5%) si aspetta il giro dopo. Arriva la notifica: gioca solo " +
       "se il sito paga ancora almeno la quota minima.</p></section>";
-    if (!ssOggi.length) html += '<div class="vuoto piccolo">Nessun segnale oggi per ora. La ricerca gira ogni 10 minuti dalle 10 alle 23.</div>';
+    if (!ssOggi.length) html += '<div class="vuoto piccolo">Nessun segnale oggi per ora. La ricerca gira ogni 10 minuti dalle 8 alle 23.</div>';
     ssOggi.forEach(function (g) { html += vbSegnaleScheda(g, mie); });
     html += '<h2 class="titoletto">Prova sulla carta</h2><section class="riquadro carta">' + vbConti(gg, mie) +
       '<p class="testo fioco">Regole: il miglior sito italiano paga dal 5% al 40% sopra il prezzo giusto di Pinnacle (fino alla v29.0 al 15%), ' +
@@ -3063,7 +3063,7 @@
                      " · " + giocate.length + " già iniziate oggi");
     html += '<div class="corpo"><p class="testo fioco">Partite in cui Pinnacle ha spostato la probabilità di un esito di almeno ' +
       Math.round((mv.soglia || 0.08) * 100) + " punti nelle 8 ore prima del via (1X2, Under/Over 2,5, Gol/NoGol): " +
-      "di solito una notizia, come formazioni o assenze. Arriva una notifica per partita e mercato, dalle 10 alle 23.</p>";
+      "di solito una notizia, come formazioni o assenze. Arriva una notifica per partita e mercato, dalle 8 alle 23.</p>";
     html += '<h2 class="titoletto">In arrivo</h2>';
     if (!prossime.length) html += '<div class="vuoto piccolo">Nessun movimento forte per ora.</div>';
     prossime.forEach(function (m) { html += movScheda(m); });
