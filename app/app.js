@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "29.4";
+  var VERSIONE_APP = "29.5";
 
   var stato = {
     dati: null,
@@ -2487,7 +2487,7 @@
       html += '<a class="oggi-tutte" href="#/palinsesto">Tutte le partite nel Palinsesto</a>';
     } else if (scheda === "vb") {
       var vb = stato.vb || {};
-      var lista = (vb.segnali || []).concat(vb.ritardi || [], vb.giocate || []).filter(function (g) { return giornataDi(data(g.inizio)) === oggi; });
+      var lista = (vb.segnali || []).concat(vb.ritardi || [], vb.altri_segnali || [], vb.altri_ritardi || [], vb.giocate || []).filter(function (g) { return giornataDi(data(g.inizio)) === oggi; });
       html += '<p class="nota">Le value bet di oggi: segnali con notifica e prova sulla carta.</p>';
       html += lista.length ? '<section class="carta oggi-lista">' + lista.map(function (g, i) {
         var nomi = String(g.partita || "").split(" - ");
@@ -2807,7 +2807,9 @@
   function vistaPalPartita(id) {
     var m = null;
     (stato.pal.partite || []).forEach(function (x) { if (x.id === id) m = x; });
-    var indietro = '<a class="indietro" href="#/palinsesto">' + icona("sinistra") + "Palinsesto</a>";
+    var torna = stato.indietroPal, nomeTorna = !torna ? "Palinsesto" : torna.indexOf("#/valuebet") === 0 ? "Value bet" :
+      torna.indexOf("#/movimenti") === 0 ? "Movimenti" : torna === "#/" || torna === "#/oggi" ? "Oggi" : "Indietro";
+    var indietro = '<a class="indietro" href="' + esc(torna || "#/palinsesto") + '">' + icona("sinistra") + esc(nomeTorna) + "</a>";
     if (!m) return indietro + '<div class="vuoto"><h3>Partita non trovata</h3>Forse è già passata o Pinnacle non la quota più.</div>';
     var d = data(m.inizio), r = m.risultato;
     var n = nomeLega(m.campionato), b = bandiera(n.paese);
@@ -2916,11 +2918,20 @@
         '</b> <i class="turchese">' + pctSegno(v) + "</i></span>";
     }).join("") + "</div>";
   }
+  // v29.5 (richiesta dell'utente): dalle schede si apre la partita del Palinsesto (quote e grafico), se c'è ancora
+  function palEsiste(id) {
+    if (!id || !stato.pal) return false;
+    return (stato.pal.partite || []).some(function (x) { return x.id === id; });
+  }
+  function nomePartita(testo, id) {
+    return palEsiste(id) ? '<a class="verdetto nome-partita link-partita" href="#/palinsesto/' + encodeURIComponent(id) + '">' +
+      esc(testo) + ' <span class="apri">quote e grafico ›</span></a>' : '<div class="verdetto nome-partita">' + esc(testo) + "</div>";
+  }
   function vbScheda(g, mie, vant, nota) {
     var d = data(g.inizio);
     return '<section class="riquadro carta"><div class="riga"><div class="ora"><b>' + esc(dataBreve(d)) + " " + oraDi(d) +
       "</b><span>" + esc(g.campionato) + "</span></div><div class=\"etichette\">" + vbEsito(g) + "</div></div>" +
-      '<div class="verdetto nome-partita">' + esc(g.partita) + "</div>" +
+      nomePartita(g.partita, g.pid) +
       '<div class="tabella"><span class="ti">Giocata</span><span class="ti dx">Quota</span><span class="ti dx">Giusta</span><span class="ti dx">Vant.</span>' +
       '<span class="c nome">' + esc(g.giocata) + " su " + esc(g.sito) + '</span><span class="c dx forte">' + quota(g.quota) +
       '</span><span class="c dx">' + quota(g.p_pinnacle ? 1 / g.p_pinnacle : null) + '</span><span class="c dx turchese">' +
@@ -2934,14 +2945,16 @@
     if (!vb) return testa("Value bet", "") + senzaPalinsesto();
     var mie = vbMie();
     var gg = vb.giocate || [], ss = vb.segnali || [], rr = vb.ritardi || [];
+    var aa = (vb.altri_segnali || []).concat(vb.altri_ritardi || []);   // v29.5
     // v28.4 (richiesta dell'utente): in pagina solo la giornata di oggi (dalle 7 alle 7), le altre nel registro;
     // i conteggi in cima restano su tutta la prova
     var oggi = giornataDi(new Date());
     function diOggi(g) { return giornataDi(data(g.inizio)) === oggi; }
-    var ssOggi = ss.filter(diOggi), ggOggi = gg.filter(diOggi), rrOggi = rr.filter(diOggi);
-    var passate = ss.length - ssOggi.length + gg.length - ggOggi.length + rr.length - rrOggi.length;
+    var ssOggi = ss.filter(diOggi), ggOggi = gg.filter(diOggi), rrOggi = rr.filter(diOggi), aaOggi = aa.filter(diOggi);
+    var passate = ss.length - ssOggi.length + gg.length - ggOggi.length + rr.length - rrOggi.length + aa.length - aaOggi.length;
     var html = testa("Value bet", "Oggi " + ssOggi.length + (ssOggi.length === 1 ? " segnale" : " segnali") + " · " +
                      (rrOggi.length ? rrOggi.length + " in ritardo · " : "") +
+                     (aaOggi.length ? aaOggi.length + " altri mercati · " : "") +
                      ggOggi.length + " nella prova sulla carta");
     html += '<div class="corpo"><h2 class="titoletto">Segnali con notifica</h2>' +
       '<section class="riquadro carta">' + vbConti(ss, mie) +
@@ -2958,6 +2971,14 @@
       "15-20 minuti. 1X2, Under/Over 2,5, Gol/NoGol, partita fra 15 minuti e 8 ore. Contati a parte per vedere se reggono.</p></section>";
     if (!rrOggi.length) html += '<div class="vuoto piccolo">Nessun sito in ritardo oggi per ora.</div>';
     rrOggi.forEach(function (g) { html += vbRitardoScheda(g, mie); });
+    // v29.5 (richiesta dell'utente): gli altri mercati con Pinnacle, sulle quote scaricate ogni 2 ore
+    html += '<h2 class="titoletto">Altri mercati</h2><section class="riquadro carta">' + vbConti(aa, mie) +
+      '<p class="testo fioco">Dalla v29.5. Under/Over di tutte le linee, 1X2 e Under/Over del 1° tempo, doppia chance (giusta dall\'1X2 di Pinnacle). ' +
+      "Si controllano ogni 2 ore, dalle 10:20 alle 22:20, sulle quote già scaricate per il Palinsesto (nessuna richiesta in più): " +
+      "le quote possono essere già cambiate, controlla sempre la quota minima. Stesse regole dei segnali e dei siti in ritardo " +
+      "(il ritardo si misura sullo scarico di 2 ore prima). Contati a parte.</p></section>";
+    if (!aaOggi.length) html += '<div class="vuoto piccolo">Nessuna value bet sugli altri mercati oggi per ora.</div>';
+    aaOggi.forEach(function (g) { html += vbAltroScheda(g, mie); });
     html += '<h2 class="titoletto">Prova sulla carta</h2><section class="riquadro carta">' + vbConti(gg, mie) +
       '<p class="testo fioco">Regole: il miglior sito italiano paga dal 5% al 40% sopra il prezzo giusto di Pinnacle (fino alla v29.0 al 15%), ' +
       "probabilità almeno 20%, entro 8 ore dal via, solo 1, X e Over 2,5; dalla v27.8 anche sopra la media degli altri bookmaker " +
@@ -2980,6 +3001,9 @@
     return vbScheda(g, mie, g.vantaggio, "Pinnacle da " + quota(g.quota_pinnacle_prima) + " a " + quota(g.quota_pinnacle) +
       " · trovata alle " + oraDi(data(g.trovato)) + ", " + prima + " prima del via · gioca solo da <b>" +
       quota(g.quota_minima) + "</b> in su");
+  }
+  function vbAltroScheda(g, mie) {
+    return g.quota_pinnacle_prima != null ? vbRitardoScheda(g, mie) : vbSegnaleScheda(g, mie);
   }
   function vbSchedaProva(g, mie) {
     return vbScheda(g, mie, g.vantaggio_pinnacle, "Trovata alle " + oraDi(data(g.trovata)) + " del " + dataBreve(data(g.trovata)) +
@@ -3012,6 +3036,7 @@
     var mie = vbMie();
     var tutte = (vb.segnali || []).map(function (g) { return { tipo: "s", g: g, inizio: g.inizio }; })
       .concat((vb.ritardi || []).map(function (g) { return { tipo: "r", g: g, inizio: g.inizio }; }))
+      .concat((vb.altri_segnali || []).concat(vb.altri_ritardi || []).map(function (g) { return { tipo: "a", g: g, inizio: g.inizio }; }))
       .concat((vb.giocate || []).map(function (g) { return { tipo: "p", g: g, inizio: g.inizio }; }));
     var giorni = perGiornata(tutte);
     var html = indietro + testa("Registro value bet", "Le giornate passate, dalle 7 alle 7 del giorno dopo");
@@ -3021,16 +3046,19 @@
       var ss = gr.voci.filter(function (x) { return x.tipo === "s"; }).map(function (x) { return x.g; });
       var gg = gr.voci.filter(function (x) { return x.tipo === "p"; }).map(function (x) { return x.g; });
       var rr = gr.voci.filter(function (x) { return x.tipo === "r"; }).map(function (x) { return x.g; });
-      var chiuse = ss.concat(rr, gg).filter(function (g) { return g.guadagno != null && !g.annullata; });
+      var aa = gr.voci.filter(function (x) { return x.tipo === "a"; }).map(function (x) { return x.g; });
+      var chiuse = ss.concat(rr, aa, gg).filter(function (g) { return g.guadagno != null && !g.annullata; });
       var vinte = chiuse.filter(function (g) { return g.vinta; }).length;
       var sunto = [ss.length ? ss.length + (ss.length === 1 ? " segnale" : " segnali") : "",
                    rr.length ? rr.length + (rr.length === 1 ? " sito in ritardo" : " siti in ritardo") : "",
+                   aa.length ? aa.length + " altri mercati" : "",
                    gg.length ? gg.length + " sulla carta" : "",
                    chiuse.length ? "vinte " + vinte + " su " + chiuse.length : ""].filter(Boolean).join(" · ");
       html += sezione("vbr|" + gr.k, i === 0, esc(titoloGiornata(gr.k)), esc(sunto), function () {
         var h = "";
         if (ss.length) h += '<h3 class="and-titolo">Segnali con notifica</h3>' + ss.map(function (g) { return vbSegnaleScheda(g, mie); }).join("");
         if (rr.length) h += '<h3 class="and-titolo">Siti in ritardo</h3>' + rr.map(function (g) { return vbRitardoScheda(g, mie); }).join("");
+        if (aa.length) h += '<h3 class="and-titolo">Altri mercati</h3>' + aa.map(function (g) { return vbAltroScheda(g, mie); }).join("");
         if (gg.length) h += '<h3 class="and-titolo">Prova sulla carta</h3>' + gg.map(function (g) { return vbSchedaProva(g, mie); }).join("");
         return h;
       });
@@ -3066,7 +3094,7 @@
     var ultimaOra = Math.round(m.punti_ultima_ora * 100);
     return '<section class="riquadro carta"><div class="riga"><div class="ora"><b>' + esc(dataBreve(d)) + " " + oraDi(d) +
       "</b><span>" + esc(lega) + '</span></div><div class="etichette">' + stato_ + "</div></div>" +
-      '<div class="verdetto nome-partita">' + esc(m.casa) + " – " + esc(m.fuori) + "</div>" +
+      nomePartita(m.casa + " – " + m.fuori, m.id) +
       '<div class="mov-riga"><div><small>' + esc(m.nome_mercato) + "</small><b>" + esc(m.giocata) + "</b></div>" +
       '<div class="mov-quote"><span>' + quota(m.q_prima) + '</span><span class="mov-freccia">→</span><b>' + quota(m.q_ora) +
       "</b></div>" + '<div class="mov-punti ' + (su ? "turchese" : "arancio") + '"><b>' + (su ? "+" : "−") + punti +
@@ -3140,6 +3168,13 @@
     else if (h === "#/verifica") { stato.risultati = "modello"; h = sostituisci("#/risultati"); }
 
     var vista = "partite", html;
+    // v29.5: la partita del Palinsesto aperta da Value bet, Movimenti o Oggi torna indietro lì
+    if (h.indexOf("#/palinsesto/") === 0 && h.indexOf("#/palinsesto/filtro/") !== 0) {
+      if (stato.hashPrima !== h) {   // ridisegnando la stessa pagina (dati nuovi) si tiene quello che c'era
+        stato.indietroPal = stato.hashPrima && stato.hashPrima.indexOf("#/palinsesto") !== 0 ? stato.hashPrima : null;
+      }
+    } else stato.indietroPal = null;
+    stato.hashPrima = h;
     // v26.5: si apre sul Palinsesto; Partite, Live, Giocate e Risultati sono
     // fuori dalla barra (sistema in pausa) ma i loro indirizzi funzionano ancora
     if (h === "#/" || h === "#" || h === "#/oggi") {

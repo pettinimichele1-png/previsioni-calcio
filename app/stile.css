@@ -641,3 +641,6 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .siti-valore span { white-space: nowrap; }
 .siti-valore b { color: var(--testo); }
 .siti-valore i { font-style: normal; }
+/* v29.5: il nome della partita apre il Palinsesto */
+a.link-partita { display: block; color: inherit; text-decoration: none; }
+a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: var(--turchese); white-space: nowrap; }
