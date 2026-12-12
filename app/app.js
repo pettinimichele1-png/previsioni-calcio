@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "30.5";
+  var VERSIONE_APP = "30.6";
 
   var stato = {
     dati: null,
@@ -44,6 +44,7 @@
     pPmin: 0,
     pPmax: 100,
     pPannello: false,          // palinsesto (v28.4): pannello dei filtri aperto
+    pPref: false,              // palinsesto (v30.6): solo le partite preferite
     pEsito: "tutti",           // palinsesto (v28.7): esito scelto (1, X, Over, Gol...); pMercato può essere anche "k:ou_1.5"
     pSto: "[]",                // palinsesto (v30.2): criteri sullo storico, come testo JSON (così si confrontano e si salvano)
     stoNuovo: { chi: "cc", cosa: "o15", op: "min", val: 8, n: 10 },   // v30.2: il criterio che si sta preparando
@@ -2352,6 +2353,32 @@
     if (campo === "pPmin") return stato.pPmin === 0 ? "nessun limite" : stato.pPmin + "%";
     return stato.pPmax >= 100 ? "nessun limite" : stato.pPmax + "%";
   }
+  // v30.6 (richiesta dell'utente): partite preferite, salvate sul telefono (localStorage "palPreferiti",
+  // id -> {casa, fuori, inizio, campionato}); si tolgono da sole 3 giorni dopo il via
+  function preferiti() {
+    var v = {};
+    try { v = JSON.parse(localStorage.getItem("palPreferiti") || "{}") || {}; } catch (e) { v = {}; }
+    var limite = Date.now() - 3 * 864e5, tolte = false;
+    Object.keys(v).forEach(function (id) { if (!v[id] || data(v[id].inizio).getTime() < limite) { delete v[id]; tolte = true; } });
+    if (tolte) { try { localStorage.setItem("palPreferiti", JSON.stringify(v)); } catch (e) {} }
+    return v;
+  }
+  function preferitoCambia(id) {
+    var v = preferiti();
+    if (v[id]) delete v[id];
+    else {
+      var m = null;
+      ((stato.pal && stato.pal.partite) || []).forEach(function (x) { if (x.id === id) m = x; });
+      if (!m) return;
+      v[id] = { casa: m.casa, fuori: m.fuori, inizio: m.inizio, campionato: m.campionato };
+    }
+    try { localStorage.setItem("palPreferiti", JSON.stringify(v)); } catch (e) {}
+  }
+  function stellina(id, pref) {
+    var si = !!pref[id];
+    return '<button class="stella' + (si ? " attiva" : "") + '" data-pref="' + esc(id) + '" aria-pressed="' + si +
+      '" aria-label="' + (si ? "Togli dai preferiti" : "Aggiungi ai preferiti") + '">' + (si ? "★" : "☆") + "</button>";
+  }
   // la barra in cima: ricerca, giorno e il pulsante del pannello; sotto i filtri accesi; il pannello quando è aperto
   function barraPalinsesto(giorni, opLeghe, cerca, opMerc) {
     var opGiorni = [["tutti", "Tutti i giorni"]].concat(giorni.map(function (k) {
@@ -2363,6 +2390,8 @@
       '<input type="search" class="pal-cerca" data-pcerca="1" value="' + esc(stato.pCerca) +
       '" placeholder="Cerca squadra o campionato" aria-label="Cerca squadra o campionato, in tutti i giorni" autocomplete="off" autocorrect="off" spellcheck="false">' +
       selectP("pGiorno", cerca ? [[stato.pGiorno, "Tutti"]] : opGiorni, "pal-giorno", "Giorno") +
+      '<button class="pal-bottone pal-stelle' + (stato.pPref ? " aperto" : "") + '" data-psolopref="1" aria-pressed="' + !!stato.pPref +
+      '" aria-label="Solo le preferite">' + (stato.pPref ? "★" : "☆") + "</button>" +
       '<button class="pal-bottone' + (stato.pPannello ? " aperto" : "") + '" data-ppannello="1" aria-expanded="' + stato.pPannello + '">' +
       "Filtri" + '<span class="pal-conta" data-agg="conta">' + (accesi.length ? accesi.length : "") + "</span>" +
       icona(stato.pPannello ? "su" : "giu") + "</button></div>";
@@ -2459,6 +2488,17 @@
         }).join("") + "</section>";
       if (inCorso.length > 8) html += '<a class="oggi-tutte" href="#/palinsesto">Tutte le ' + inCorso.length + " in corso nel Palinsesto</a>";
     }
+    // v30.6: le preferite non ancora finite, in ordine di orario
+    var pref = preferiti();
+    var preferite = tutte.filter(function (m) { return pref[m.id] && !m.risultato; })
+      .sort(function (a, b) { return a.inizio < b.inizio ? -1 : 1; });
+    if (preferite.length) {
+      html += '<div class="gruppo-testa"><h2>★ Preferite</h2><span>' + preferite.length + "</span></div>" +
+        '<section class="carta oggi-lista">' + preferite.map(function (m, i) {
+          var f = favorito(m);
+          return rigaOggi(i + 1, m, f.nome, f.q, f.p, link(m));
+        }).join("") + "</section>";
+    }
     var prossime = future.slice().sort(function (a, b) { return a.inizio < b.inizio ? -1 : 1; }).slice(0, 3);
     html += '<div class="gruppo-testa"><h2>Prossime</h2><span>' + future.length + " oggi da giocare</span></div>";
     html += prossime.length ? '<section class="carta oggi-lista">' + prossime.map(function (m, i) {
@@ -2530,8 +2570,10 @@
     if (stato.pGiorno == null || (stato.pGiorno !== "tutti" && giorni.indexOf(stato.pGiorno) < 0)) {
       stato.pGiorno = giorni.length ? giorni[0] : "tutti";
     }
-    var cerca = senzaAccenti(stato.pCerca).trim();
+    var cerca = senzaAccenti(stato.pCerca).trim(), pref = preferiti();
     var delGiorno = tutte.filter(function (m) {
+      // v30.6: con la stella accesa solo le preferite, in tutti i giorni
+      if (stato.pPref) return !!pref[m.id] && (!cerca || senzaAccenti(m.casa + " " + m.fuori + " " + m.campionato).indexOf(cerca) >= 0);
       // v28.3: con la ricerca si guarda in tutti i giorni
       if (cerca) return senzaAccenti(m.casa + " " + m.fuori + " " + m.campionato).indexOf(cerca) >= 0;
       return stato.pGiorno === "tutti" || chiaveGiorno(data(m.inizio)) === stato.pGiorno;
@@ -2608,6 +2650,9 @@
     if (criteri.length && !stato.sto) {
       html += '<div class="vuoto piccolo">' + (stato.stoStato === "fatto" ? "Storico non disponibile: i criteri sullo storico non si possono usare adesso." :
         "Carico lo storico delle squadre…") + "</div>";
+    } else if (!filtrate.length && stato.pPref) {
+      html += '<div class="vuoto"><h3>Nessuna preferita</h3>Tocca la stellina ☆ accanto a una partita per metterla nei preferiti.' +
+              '<br><button data-psolopref="1">Mostra tutte le partite</button></div>';
     } else if (!filtrate.length) {
       html += '<div class="vuoto"><h3>Nessuna partita</h3>Con questi filtri non ci sono partite con le quote di Pinnacle.' +
               '<br><button data-pazzera="1">Mostra tutto</button></div>';
@@ -2646,7 +2691,7 @@
           "</b><span>" + esc(etichetta(m.campionato)) + "</span></div>" +
           '<div class="etichette">' + (r ? '<span class="badge uff">FINITA ' + r[0] + "-" + r[1] + "</span>" :
                                        palInCorso(m) ? '<span class="badge">IN CORSO</span>' : "") +
-          (m.value_bet ? '<span class="tag-valore">VALUE BET</span>' : "") + "</div></div>" +
+          (m.value_bet ? '<span class="tag-valore">VALUE BET</span>' : "") + stellina(m.id, pref) + "</div></div>" +
           '<div class="riga"><div class="squadre"><span>' + esc(m.casa) + "</span><span>" + esc(m.fuori) + "</span></div>" +
           '<div class="pillole">' + ["1", "X", "2"].map(function (k) {
             return '<div class="pillola quota' + (p[k] === max ? " forte" : "") + '"><small>' + k + "</small><b>" +
@@ -2996,7 +3041,9 @@
     var n = nomeLega(m.campionato), b = bandiera(n.paese);
     var html = indietro + testa(m.casa + " – " + m.fuori,
       esc((b ? b + " " : "") + n.nome + (n.paese && !b ? " · " + n.paese : "")) + " · " + esc(dataBreve(d)) + " " + oraDi(d));
-    html += '<div class="corpo">';
+    var siPref = !!preferiti()[m.id];
+    html += '<div class="corpo"><div class="riga-chip stretta"><button class="chip leggero' + (siPref ? " attivo" : "") +
+      '" data-pref="' + esc(m.id) + '">' + (siPref ? "★ Nei preferiti" : "☆ Aggiungi ai preferiti") + "</button></div>";
     if (r) {
       html += '<section class="riquadro carta"><span class="etichetta">Finita</span><div class="verdetto">' + r[0] + " – " + r[1] + "</div>" +
         (r[2] != null ? '<p class="testo fioco">Primo tempo ' + r[2] + " – " + r[3] + "</p>" : "") + "</section>";
@@ -3533,6 +3580,11 @@
   schermo.addEventListener("click", function (ev) {
     var el = ev.target.closest("button");
     if (!el) return;
+    if (el.hasAttribute("data-pref")) {   // v30.6: la stellina sta dentro il link della partita
+      ev.preventDefault(); ev.stopPropagation();
+      preferitoCambia(el.getAttribute("data-pref")); ridisegnaFermo(); return;
+    }
+    if (el.hasAttribute("data-psolopref")) { stato.pPref = !stato.pPref; ridisegnaFermo(); return; }
     if (el.hasAttribute("data-giorno")) { stato.giorno = el.getAttribute("data-giorno"); disegna(); }
     else if (el.hasAttribute("data-lega")) { stato.lega = el.getAttribute("data-lega"); disegna(); }
     else if (el.hasAttribute("data-gol-scheda")) { stato.golScheda = el.getAttribute("data-gol-scheda"); disegna(); }
