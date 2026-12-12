@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "30.4";
+  var VERSIONE_APP = "30.5";
 
   var stato = {
     dati: null,
@@ -2256,7 +2256,7 @@
     avviso("Filtro salvato: lo trovi fra i filtri pronti.");
   }
   // v29.0 (sul modello di OddAlerts): avvisi. I filtri salvati con la campanella e le quote da raggiungere vanno al
-  // servizio delle notifiche; il server li controlla ogni 10 minuti dalle 8 alle 23 (~/archivio_quote/avvisi.py)
+  // servizio delle notifiche; il server li controlla ogni 15 minuti dalle 8 alle 23 (~/archivio_quote/avvisi.py)
   function avvisiQuote() {
     var adesso = Date.now();
     try {
@@ -2319,7 +2319,7 @@
       h += '<div class="avviso-form"><label class="tendina larga"><span>Esito</span><select data-qesito="1">' + opzioni + "</select></label>" +
         '<label class="tendina"><span>Quota</span><input type="number" inputmode="decimal" step="0.01" min="1.01" data-qsoglia="1" placeholder="es. 2.00"></label>' +
         '<button class="chip attivo" data-qnuovo="' + esc(m.id) + '">Avvisami</button></div>' +
-        '<p class="testo fioco">Quote di Pinnacle, controllate ogni 10 minuti dalle 8 alle 23. Se scrivi una quota più alta di adesso ti ' +
+        '<p class="testo fioco">Quote di Pinnacle, controllate ogni 15 minuti dalle 8 alle 23. Se scrivi una quota più alta di adesso ti ' +
         "avviso quando sale fin lì, se più bassa quando scende. Una notifica sola. Servono le notifiche attive.</p>";
       return h;
     });
@@ -3143,10 +3143,10 @@
     html += '<div class="corpo"><section class="riquadro carta">' +
       vbConti(tutte, mie) +
       '<p class="testo fioco">Regole: un sito italiano qualsiasi paga dal 7% al 40% sopra il prezzo giusto di Pinnacle, quota fino a 4,00, ' +
-      "partita fra 15 minuti e 8 ore. 1X2, Under/Over 2,5 e Gol/NoGol si controllano ogni 10 minuti dalle 8 alle 23; " +
+      "partita fra 15 minuti e 8 ore. 1X2, Under/Over 2,5 e Gol/NoGol si controllano ogni 15 minuti dalle 8 alle 23; " +
       "Under/Over delle altre linee, 1° tempo e doppia chance ogni 2 ore, sulle quote già scaricate (possono essere già cambiate). " +
       "Se Pinnacle ha appena spostato la quota, il sito di solito si adegua in 15-20 minuti: gioca subito. Gioca solo se il sito paga ancora almeno la quota minima.</p></section>";
-    if (!diOggi.length) html += '<div class="vuoto piccolo">Nessuna value bet oggi per ora. La ricerca gira ogni 10 minuti dalle 8 alle 23.</div>';
+    if (!diOggi.length) html += '<div class="vuoto piccolo">Nessuna value bet oggi per ora. La ricerca gira ogni 15 minuti dalle 8 alle 23.</div>';
     diOggi.forEach(function (x) { html += vbVoce(x, mie); });
     html += linkRegistro("#/valuebet/registro", passate ? passate + (passate === 1 ? " giocata" : " giocate") +
       " dei giorni passati, con il risultato" : "Ancora niente: le giocate passano qui finita la giornata");
