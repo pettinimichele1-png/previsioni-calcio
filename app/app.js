@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "30.2";
+  var VERSIONE_APP = "30.3";
 
   var stato = {
     dati: null,
@@ -2738,12 +2738,14 @@
   var STO_CHI_BREVE = { cc: "Casa", of: "Ospite", ct: "Casa (tutte)", ot: "Ospite (tutte)" };
   var STO_COSA = [
     { gruppo: "Quante partite", voci: [["o05", "Over 0,5"], ["o15", "Over 1,5"], ["o25", "Over 2,5"], ["o35", "Over 3,5"],
-      ["p05", "Over 0,5 1° tempo"], ["p15", "Over 1,5 1° tempo"], ["gol", "Gol (segnano tutte e due)"], ["segna", "Ha segnato"],
+      ["u05", "Under 0,5"], ["u15", "Under 1,5"], ["u25", "Under 2,5"], ["u35", "Under 3,5"],
+      ["p05", "Over 0,5 1° tempo"], ["p15", "Over 1,5 1° tempo"], ["q05", "Under 0,5 1° tempo"], ["q15", "Under 1,5 1° tempo"],
+      ["gol", "Gol (segnano tutte e due)"], ["segna", "Ha segnato"],
       ["cs", "Non ha subito gol"], ["v", "Vinte"], ["x", "Pari"], ["p", "Perse"]] },
     { gruppo: "Media a partita", voci: [["mf", "Gol fatti"], ["ms", "Gol subiti"], ["mt", "Gol totali"], ["m1t", "Gol nel 1° tempo"]] }
   ];
   var STO_MEDIE = { mf: 1, ms: 1, mt: 1, m1t: 1 };
-  var STO_PRIMO_TEMPO = { p05: 1, p15: 1, m1t: 1 };
+  var STO_PRIMO_TEMPO = { p05: 1, p15: 1, q05: 1, q15: 1, m1t: 1 };
   function stoCriteri() {
     try { var v = JSON.parse(stato.pSto || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
   }
@@ -2767,6 +2769,12 @@
       case "o15": return conta(function (r) { return r[0] + r[1] >= 2; });
       case "o25": return conta(function (r) { return r[0] + r[1] >= 3; });
       case "o35": return conta(function (r) { return r[0] + r[1] >= 4; });
+      case "u05": return conta(function (r) { return r[0] + r[1] < 1; });   // v30.3: gli Under
+      case "u15": return conta(function (r) { return r[0] + r[1] < 2; });
+      case "u25": return conta(function (r) { return r[0] + r[1] < 3; });
+      case "u35": return conta(function (r) { return r[0] + r[1] < 4; });
+      case "q05": return conta(function (r) { return r[2] + r[3] < 1; });
+      case "q15": return conta(function (r) { return r[2] + r[3] < 2; });
       case "p05": return conta(function (r) { return r[2] + r[3] >= 1; });
       case "p15": return conta(function (r) { return r[2] + r[3] >= 2; });
       case "gol": return conta(function (r) { return r[0] > 0 && r[1] > 0; });
@@ -3134,7 +3142,7 @@
     var html = testa("Value bet", "Oggi " + diOggi.length + (diOggi.length === 1 ? " giocata" : " giocate") + ", la più recente in cima");
     html += '<div class="corpo"><section class="riquadro carta">' +
       vbConti(tutte, mie) +
-      '<p class="testo fioco">Regole: un sito italiano qualsiasi paga dal 7% al 40% sopra il prezzo giusto di Pinnacle, quota fino a 3,00, ' +
+      '<p class="testo fioco">Regole: un sito italiano qualsiasi paga dal 7% al 40% sopra il prezzo giusto di Pinnacle, quota fino a 4,00, ' +
       "partita fra 15 minuti e 8 ore. 1X2, Under/Over 2,5 e Gol/NoGol si controllano ogni 10 minuti dalle 8 alle 23; " +
       "Under/Over delle altre linee, 1° tempo e doppia chance ogni 2 ore, sulle quote già scaricate (possono essere già cambiate). " +
       "Se Pinnacle ha appena spostato la quota, il sito di solito si adegua in 15-20 minuti: gioca subito. Gioca solo se il sito paga ancora almeno la quota minima.</p></section>";
@@ -3161,10 +3169,12 @@
   // v29.7 (richiesta dell'utente): una lista sola, ogni giocata con l'etichetta del tipo, la più recente in cima
   // v29.9 (scelta dell'utente): niente distinzioni e niente doppioni; la stessa giocata trovata sia come segnale sia
   // come sito in ritardo conta una volta, quella trovata prima
+  var VB_QUOTA_MAX = 4;   // v30.3, scelta dell'utente: le value bet solo fino a quota 4 (anche quelle già trovate)
   function vbVoci(vb) {
     function tipo(t) { return function (g) { return { tipo: t, g: g, inizio: g.inizio }; }; }
     var tutte = (vb.segnali || []).map(tipo("s")).concat((vb.ritardi || []).map(tipo("r")),
-      (vb.altri_segnali || []).concat(vb.altri_ritardi || []).map(tipo("a")));
+      (vb.altri_segnali || []).concat(vb.altri_ritardi || []).map(tipo("a")))
+      .filter(function (x) { return !(x.g.quota > VB_QUOTA_MAX + 1e-9); });
     var scelte = {};
     tutte.forEach(function (x) {
       var k = String(x.g.id || "").replace(/^(a?)[sr]\|/, "$1") || x.g.partita + "|" + x.g.inizio + "|" + x.g.giocata;
