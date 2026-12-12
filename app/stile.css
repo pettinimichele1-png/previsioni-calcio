@@ -656,3 +656,13 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 .sto-nome small, .sto-ris small { font-size: 11px; color: var(--testo3); }
 .sto-ris { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
 .sto-ris b { font-size: 14px; color: var(--testo); }
+
+/* v30.2: criteri sullo storico nel pannello dei filtri */
+.sto-criteri { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.sto-criterio { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--carta2); font-size: 13px; color: var(--testo); }
+.sto-criterio button { border: 0; background: none; color: var(--testo3); font-size: 18px; line-height: 1; padding: 0 2px; cursor: pointer; }
+.sto-nuovo input[type=number] { width: 100%; box-sizing: border-box; }
+.sto-aggiungi { margin: 8px 0 4px; }
+.pal-esito.sto-val { color: var(--turchese); }
+.sto-nuovo .tendina { grid-column: span 2; }
+.sto-nuovo .tendina:nth-child(-n+2) { grid-column: span 3; }

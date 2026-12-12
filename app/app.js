@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "30.1";
+  var VERSIONE_APP = "30.2";
 
   var stato = {
     dati: null,
@@ -45,6 +45,8 @@
     pPmax: 100,
     pPannello: false,          // palinsesto (v28.4): pannello dei filtri aperto
     pEsito: "tutti",           // palinsesto (v28.7): esito scelto (1, X, Over, Gol...); pMercato può essere anche "k:ou_1.5"
+    pSto: "[]",                // palinsesto (v30.2): criteri sullo storico, come testo JSON (così si confrontano e si salvano)
+    stoNuovo: { chi: "cc", cosa: "o15", op: "min", val: 8, n: 10 },   // v30.2: il criterio che si sta preparando
     tog: {},                   // v28.4: sezioni aperte (pagina della partita, registri)
     andLinea: {},              // v28.4: linea di Under/Over scelta per il grafico
     and: null,                 // andamento.json (v28.4): quote di Pinnacle a ogni lettura, per i grafici
@@ -2157,6 +2159,7 @@
         "Prob. " + stato.pPmin + "–" + stato.pPmax + "%"]);
     }
     if (stato.pOrdine !== "ora") v.push(["pOrdine", nomeOpzione(P_ORDINI, stato.pOrdine)]);
+    stoCriteri().forEach(function (c, i) { v.push(["sto:" + i, stoEtichetta(c)]); });   // v30.2
     return v;
   }
   function togliFiltro(k) {
@@ -2166,6 +2169,11 @@
     else if (k === "pMercato") { stato.pMercato = "tutti"; stato.pEsito = "tutti"; }
     else if (k === "pEsito") stato.pEsito = "tutti";
     else if (k === "pOrdine") stato.pOrdine = "ora";
+    else if (k.indexOf("sto:") === 0) {
+      var cr = stoCriteri();
+      cr.splice(Number(k.slice(4)), 1);
+      stato.pSto = JSON.stringify(cr);
+    }
   }
   var nomiMercati = {};   // "ou_1.5" -> "Under/Over 1,5", dai dati del palinsesto
   function nomeMercatoFiltro(v) {
@@ -2199,9 +2207,9 @@
     return ["1", "X", "2", "1X", "12", "X2", "Gol", "NoGol", "Over", "Under"];
   }
   // v28.9 (sul modello di OddAlerts): filtri pronti da un tocco e filtri salvati dall'utente (in questo telefono)
-  var CAMPI_FILTRO = ["pOra", "pLega", "pMercato", "pEsito", "pQmin", "pQmax", "pPmin", "pPmax", "pOrdine"];
+  var CAMPI_FILTRO = ["pOra", "pLega", "pMercato", "pEsito", "pQmin", "pQmax", "pPmin", "pPmax", "pOrdine", "pSto"];
   var FILTRO_VUOTO = { pOra: "tutte", pLega: "tutte", pMercato: "tutti", pEsito: "tutti", pQmin: 0, pQmax: 24,
-                       pPmin: 0, pPmax: 100, pOrdine: "ora" };
+                       pPmin: 0, pPmax: 100, pOrdine: "ora", pSto: "[]" };
   var FILTRI_PRONTI = [
     { id: "favorita", nome: "Favorita netta", f: { pMercato: "1x2", pPmin: 65, pOrdine: "prob" } },
     { id: "pioggia", nome: "Pioggia di gol", f: { pMercato: "k:ou_2.5", pEsito: "Over", pPmin: 60, pOrdine: "prob" } },
@@ -2372,7 +2380,8 @@
         barra("pQmax", 1, Q_ULTIMO, "Massima") +
         '<div class="pal-barre-titolo">Probabilità</div>' + barra("pPmin", 0, 95, "Minima") + barra("pPmax", 5, 100, "Massima") +
         "</div>" + '<p class="pal-spiega">Restano le partite con almeno un esito che rispetta tutti i filtri insieme; sotto ogni ' +
-        "partita gli esiti che passano. Per la doppia chance conta la quota giusta.</p></div>" +
+        "partita gli esiti che passano. Per la doppia chance conta la quota giusta.</p>" +
+        '<div class="pal-barre" data-agg="sto">' + stoPannello() + "</div></div>" +
         '<div class="pal-azioni"><button class="chip leggero" data-psalva="1">Salva filtro</button>' +
         '<button class="chip leggero" data-pazzera="1">Azzera</button>' +
         '<button class="chip attivo" data-ppannello="1">Fatto</button></div></div>';
@@ -2536,10 +2545,20 @@
       return b ? b + " " + n.nome : (n.paese ? n.nome + " · " + n.paese : n.nome);
     }
     var filtro = filtroAttivo();
+    // v30.2: i criteri sullo storico (storico.json si scarica la prima volta che servono)
+    var criteri = stoCriteri(), senzaSto = 0;
+    if (criteri.length && !stato.sto) caricaStorico();
     var filtrate = delGiorno.filter(function (m) { return stato.pLega === "tutte" || m.campionato === stato.pLega; })
       .filter(function (m) { return stato.pOra === "tutte" || fasciaOra(data(m.inizio)) === stato.pOra; })
       .map(function (m) { return { m: m, scelti: filtro ? esitiScelti(m) : [] }; })
-      .filter(function (x) { return !filtro || x.scelti.length; });
+      .filter(function (x) { return !filtro || x.scelti.length; })
+      .filter(function (x) {
+        if (!criteri.length) return true;
+        var r = stoPassa(x.m, criteri);
+        if (r === "senza") { senzaSto++; return false; }
+        x.sto = r;
+        return !!r;
+      });
     var ordinato = stato.pOrdine !== "ora";
     function chiaveOrdine(x) {
       var p = x.m.pin;
@@ -2561,7 +2580,8 @@
 
     var agg = stato.pal.generato ? oraDi(data(stato.pal.generato)) : "";
     var n = filtrate.length;
-    var html = testa("Palinsesto", "Quote Pinnacle · aggiornato alle " + agg + " · " + n + (n === 1 ? " partita" : " partite"));
+    var html = testa("Palinsesto", "Quote Pinnacle · aggiornato alle " + agg + " · " + n + (n === 1 ? " partita" : " partite") +
+                     (criteri.length && stato.sto && senzaSto ? " · " + senzaSto + " senza storico escluse" : ""));
     // v28.2: campionati divisi per paese, con la bandiera
     var perPaese = {}, paesi = [];
     leghe.forEach(function (c) {
@@ -2585,7 +2605,10 @@
     if (esitiDelMercato().indexOf(stato.pEsito) < 0) stato.pEsito = "tutti";
     var barraHtml = barraPalinsesto(giorni, opLeghe, cerca, opMerc);
     html += '<div class="corpo">';
-    if (!filtrate.length) {
+    if (criteri.length && !stato.sto) {
+      html += '<div class="vuoto piccolo">' + (stato.stoStato === "fatto" ? "Storico non disponibile: i criteri sullo storico non si possono usare adesso." :
+        "Carico lo storico delle squadre…") + "</div>";
+    } else if (!filtrate.length) {
       html += '<div class="vuoto"><h3>Nessuna partita</h3>Con questi filtri non ci sono partite con le quote di Pinnacle.' +
               '<br><button data-pazzera="1">Mostra tutto</button></div>';
     }
@@ -2629,7 +2652,9 @@
             return '<div class="pillola quota' + (p[k] === max ? " forte" : "") + '"><small>' + k + "</small><b>" +
               quota(p["q" + k]) + "</b><i>" + pct(p[k]) + "</i></div>";
           }).join("") + "</div></div>" +
-          (sotto ? '<div class="pal-sotto">' + sotto + "</div>" : "") + "</a>";
+          (sotto ? '<div class="pal-sotto">' + sotto + "</div>" : "") +
+          (x.sto && x.sto.length ? '<div class="pal-sotto">' + x.sto.map(function (t) { return '<span class="pal-esito sto-val">' + esc(t) + "</span>"; }).join("") + "</div>" : "") +
+          "</a>";
       });
       html += "</section>";
     });
@@ -2705,6 +2730,100 @@
       '<p class="testo fioco">Risultati dalla parte della squadra (gol fatti-subiti). V vinta, P pari, S sconfitta. ' +
       "Il nome della competizione compare quando non è questo campionato.</p>";
     return html;
+  }
+  // v30.2 (richiesta dell'utente, sul modello della "Criteria List"): criteri sullo storico per filtrare il Palinsesto.
+  // Ogni criterio: chi (cc casa in casa, of ospite fuori, ct/ot casa/ospite in tutte), cosa (conteggio o media),
+  // op (min almeno, max al massimo), val, n (ultime 5, 8 o 10). Dati: storico.json -> casa/fuori -> u (stesso campo), t (tutte)
+  var STO_CHI = [["cc", "Casa in casa"], ["of", "Ospite fuori"], ["ct", "Casa, tutte le partite"], ["ot", "Ospite, tutte le partite"]];
+  var STO_CHI_BREVE = { cc: "Casa", of: "Ospite", ct: "Casa (tutte)", ot: "Ospite (tutte)" };
+  var STO_COSA = [
+    { gruppo: "Quante partite", voci: [["o05", "Over 0,5"], ["o15", "Over 1,5"], ["o25", "Over 2,5"], ["o35", "Over 3,5"],
+      ["p05", "Over 0,5 1° tempo"], ["p15", "Over 1,5 1° tempo"], ["gol", "Gol (segnano tutte e due)"], ["segna", "Ha segnato"],
+      ["cs", "Non ha subito gol"], ["v", "Vinte"], ["x", "Pari"], ["p", "Perse"]] },
+    { gruppo: "Media a partita", voci: [["mf", "Gol fatti"], ["ms", "Gol subiti"], ["mt", "Gol totali"], ["m1t", "Gol nel 1° tempo"]] }
+  ];
+  var STO_MEDIE = { mf: 1, ms: 1, mt: 1, m1t: 1 };
+  var STO_PRIMO_TEMPO = { p05: 1, p15: 1, m1t: 1 };
+  function stoCriteri() {
+    try { var v = JSON.parse(stato.pSto || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function stoNomeCosa(k) { return nomeOpzione(STO_COSA[0].voci.concat(STO_COSA[1].voci), k); }
+  function stoEtichetta(c) {
+    var chi = nomeOpzione(STO_CHI, c.chi), op = c.op === "max" ? "al massimo " : "almeno ";
+    if (STO_MEDIE[c.cosa]) return chi + ": " + stoNomeCosa(c.cosa).toLowerCase() + " a partita " + op + numSto(c.val).replace(/,00$/, "") +
+      " (ultime " + c.n + ")";
+    return chi + ": " + stoNomeCosa(c.cosa) + " " + op + c.val + " su " + c.n;
+  }
+  // il valore del criterio per una partita (conteggio o media), null se mancano partite
+  function stoValore(s, c) {
+    var sq = c.chi === "cc" || c.chi === "ct" ? s.casa : s.fuori;
+    var righe = ((c.chi === "cc" || c.chi === "of" ? sq.u : sq.t) || []).slice(0, c.n);
+    if (STO_PRIMO_TEMPO[c.cosa]) righe = righe.filter(function (r) { return r[2] != null && r[3] != null; });
+    if (righe.length < c.n) return null;
+    function conta(f) { return righe.filter(f).length; }
+    function media(f) { return righe.reduce(function (a, r) { return a + f(r); }, 0) / righe.length; }
+    switch (c.cosa) {
+      case "o05": return conta(function (r) { return r[0] + r[1] >= 1; });
+      case "o15": return conta(function (r) { return r[0] + r[1] >= 2; });
+      case "o25": return conta(function (r) { return r[0] + r[1] >= 3; });
+      case "o35": return conta(function (r) { return r[0] + r[1] >= 4; });
+      case "p05": return conta(function (r) { return r[2] + r[3] >= 1; });
+      case "p15": return conta(function (r) { return r[2] + r[3] >= 2; });
+      case "gol": return conta(function (r) { return r[0] > 0 && r[1] > 0; });
+      case "segna": return conta(function (r) { return r[0] > 0; });
+      case "cs": return conta(function (r) { return r[1] === 0; });
+      case "v": return conta(function (r) { return r[0] > r[1]; });
+      case "x": return conta(function (r) { return r[0] === r[1]; });
+      case "p": return conta(function (r) { return r[0] < r[1]; });
+      case "mf": return media(function (r) { return r[0]; });
+      case "ms": return media(function (r) { return r[1]; });
+      case "mt": return media(function (r) { return r[0] + r[1]; });
+      case "m1t": return media(function (r) { return r[2] + r[3]; });
+    }
+    return null;
+  }
+  // i valori della partita se rispetta tutti i criteri, altrimenti null; "senza" se non ha lo storico
+  function stoPassa(m, criteri) {
+    var s = stato.sto && stato.sto.partite && stato.sto.partite[m.id];
+    if (!s) return "senza";
+    var valori = [];
+    for (var i = 0; i < criteri.length; i++) {
+      var c = criteri[i], v = stoValore(s, c);
+      if (v == null || (c.op === "max" ? v > c.val + 1e-9 : v < c.val - 1e-9)) return null;
+      valori.push(STO_CHI_BREVE[c.chi] + " " + stoNomeCosa(c.cosa) + " " +
+        (STO_MEDIE[c.cosa] ? numSto(v) : v + "/" + c.n));
+    }
+    return valori;
+  }
+  function stoPannello() {
+    var criteri = stoCriteri(), nv = stato.stoNuovo, media = !!STO_MEDIE[nv.cosa];
+    function sel(campo, opzioni) {
+      var h = '<select data-pstonuovo="' + campo + '">';
+      opzioni.forEach(function (o) {
+        if (o.gruppo) {
+          h += '<optgroup label="' + esc(o.gruppo) + '">' + o.voci.map(function (v) {
+            return '<option value="' + v[0] + '"' + (String(nv[campo]) === v[0] ? " selected" : "") + ">" + esc(v[1]) + "</option>";
+          }).join("") + "</optgroup>";
+        } else h += '<option value="' + o[0] + '"' + (String(nv[campo]) === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>";
+      });
+      return h + "</select>";
+    }
+    var h = '<div class="pal-barre-titolo">Criteri sullo storico</div>';
+    h += criteri.length ? '<div class="sto-criteri">' + criteri.map(function (c, i) {
+      return '<div class="sto-criterio"><button data-pstotogli="' + i + '" aria-label="Togli il criterio">×</button><span>' +
+        esc(stoEtichetta(c)) + "</span></div>";
+    }).join("") + "</div>" : '<p class="pal-spiega">Nessun criterio. Esempio: casa in casa, Over 1,5 almeno 8 su 10.</p>';
+    h += '<div class="tendine sto-nuovo">' +
+      '<label class="tendina"><span>Chi</span>' + sel("chi", STO_CHI) + "</label>" +
+      '<label class="tendina"><span>Cosa</span>' + sel("cosa", STO_COSA) + "</label>" +
+      '<label class="tendina"><span>Condizione</span>' + sel("op", [["min", "Almeno"], ["max", "Al massimo"]]) + "</label>" +
+      '<label class="tendina"><span>' + (media ? "Gol a partita" : "Partite") + '</span><input type="number" inputmode="decimal" data-pstoval="1" min="0" max="' +
+      (media ? 10 : nv.n) + '" step="' + (media ? "0.1" : "1") + '" value="' + nv.val + '"></label>' +
+      '<label class="tendina"><span>Su quante</span>' + sel("n", [["5", "Ultime 5"], ["8", "Ultime 8"], ["10", "Ultime 10"]]) + "</label>" +
+      "</div>" + '<button class="chip leggero sto-aggiungi" data-pstoaggiungi="1">+ Aggiungi criterio</button>' +
+      '<p class="pal-spiega">Restano le partite che rispettano tutti i criteri. Le partite senza storico (di solito quelle oltre ' +
+      "domani) non compaiono. Casa in casa e ospite fuori contano tutte le competizioni. I minuti dei gol non ci sono nell'archivio.</p>";
+    return h;
   }
   function puntiAndamento(id, k) {
     var a = stato.and && stato.and.partite && stato.and.partite[id];
@@ -3331,6 +3450,16 @@
   schermo.addEventListener("change", function (ev) {
     var el = ev.target;
     if (el && el.getAttribute && el.getAttribute("data-prange")) { muoviBarra(el); aggiornaPalinsesto(); return; }
+    if (el && el.getAttribute && el.getAttribute("data-pstonuovo")) {   // v30.2: il criterio che si prepara
+      var cs = el.getAttribute("data-pstonuovo"), nv = stato.stoNuovo;
+      nv[cs] = cs === "n" ? Number(el.value) : el.value;
+      if (cs === "cosa") nv.val = STO_MEDIE[nv.cosa] ? 2.5 : Math.min(8, nv.n);
+      if (!STO_MEDIE[nv.cosa] && nv.val > nv.n) nv.val = nv.n;
+      var pan = schermo.querySelector('[data-agg="sto"]');
+      if (pan) pan.innerHTML = stoPannello();
+      return;
+    }
+    if (el && el.getAttribute && el.getAttribute("data-pstoval")) { stato.stoNuovo.val = Number(String(el.value).replace(",", ".")) || 0; return; }
     if (!el || !el.getAttribute || !el.getAttribute("data-psel")) return;
     var campo = el.getAttribute("data-psel");
     if (["pGiorno", "pLega", "pOra", "pMercato", "pEsito", "pOrdine"].indexOf(campo) < 0) return;
@@ -3363,7 +3492,7 @@
     else if (el.hasAttribute("data-pordine")) { stato.pOrdine = el.getAttribute("data-pordine"); disegna(); }
     else if (el.hasAttribute("data-pazzera")) {
       stato.pGiorno = "tutti"; stato.pLega = "tutte"; stato.pMercato = "tutti"; stato.pEsito = "tutti"; stato.pOra = "tutte"; stato.pCerca = "";
-      stato.pOrdine = "ora"; stato.pQmin = 0; stato.pQmax = Q_ULTIMO; stato.pPmin = 0; stato.pPmax = 100;
+      stato.pOrdine = "ora"; stato.pQmin = 0; stato.pQmax = Q_ULTIMO; stato.pPmin = 0; stato.pPmax = 100; stato.pSto = "[]";
       disegna();
     }
     else if (el.hasAttribute("data-oggischeda")) { stato.oggiScheda = el.getAttribute("data-oggischeda"); ridisegnaFermo(); }
@@ -3380,6 +3509,16 @@
       sincronizzaAvvisi(true);
     }
     else if (el.hasAttribute("data-psalva")) { salvaFiltro(); aggiornaPalinsesto(); }
+    else if (el.hasAttribute("data-pstoaggiungi")) {   // v30.2
+      var inp = schermo.querySelector("[data-pstoval]"), nc = stato.stoNuovo;
+      if (inp) nc.val = Number(String(inp.value).replace(",", ".")) || 0;
+      if (!STO_MEDIE[nc.cosa]) nc.val = Math.max(0, Math.min(nc.n, Math.round(nc.val)));
+      var lista = stoCriteri();
+      lista.push({ chi: nc.chi, cosa: nc.cosa, op: nc.op, val: nc.val, n: nc.n });
+      stato.pSto = JSON.stringify(lista);
+      aggiornaPalinsesto();
+    }
+    else if (el.hasAttribute("data-pstotogli")) { togliFiltro("sto:" + el.getAttribute("data-pstotogli")); aggiornaPalinsesto(); }
     else if (el.hasAttribute("data-pelimina")) {
       var idf = el.getAttribute("data-pelimina"), sf = trovaFiltro(idf);
       if (sf && window.confirm("Eliminare il filtro «" + sf.nome + "»?")) {
