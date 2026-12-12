@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "29.9";
+  var VERSIONE_APP = "30.0";
 
   var stato = {
     dati: null,
@@ -49,6 +49,8 @@
     andLinea: {},              // v28.4: linea di Under/Over scelta per il grafico
     and: null,                 // andamento.json (v28.4): quote di Pinnacle a ogni lettura, per i grafici
     andStato: null,
+    sto: null,                 // storico.json (v30.0): storico delle squadre, si scarica alla prima pagina di partita
+    stoStato: null,
     movReg: null,              // movimenti_registro.json (v28.4): i movimenti delle giornate passate
     movRegStato: null,
     pOra: "tutte",             // palinsesto (v28.2): fascia oraria
@@ -2653,6 +2655,57 @@
     stato.andStato = "carica";
     caricaJson("andamento.json", "and").then(function () { stato.andStato = "fatto"; ridisegnaFermo(); });
   }
+  // ---------------------------------------------------------------
+  //  STORICO DELLE SQUADRE (v30.0, richiesta dell'utente): da storico.json (palinsesto.py, archivio dei risultati)
+  // ---------------------------------------------------------------
+  function caricaStorico() {
+    if (stato.stoStato) return;
+    stato.stoStato = "carica";
+    caricaJson("storico.json", "sto").then(function () { stato.stoStato = "fatto"; ridisegnaFermo(); });
+  }
+  function numSto(v) { return v == null ? "–" : v.toFixed(2).replace(".", ","); }
+  function bloccoStorico(m) {
+    if (!stato.sto) {
+      caricaStorico();
+      return '<p class="testo fioco">' + (stato.stoStato === "fatto" ? "Storico non disponibile." : "Carico lo storico…") + "</p>";
+    }
+    var s = stato.sto.partite && stato.sto.partite[m.id];
+    if (!s) return '<p class="testo fioco">Storico non ancora disponibile: la partita si collega all\'archivio dei risultati ' +
+      "di solito il giorno prima.</p>";
+    var c = s.casa.stagione || {}, f = s.fuori.stagione || {}, l = s.campionato || {};
+    function riga(nome, a, b, x) {
+      return '<span class="c nome">' + nome + '</span><span class="c dx forte">' + a + '</span><span class="c dx forte">' + b +
+        '</span><span class="c dx">' + x + "</span>";
+    }
+    function pc(v) { return v == null ? "–" : v + "%"; }
+    var html = '<div class="tabella"><span class="ti">Stagione</span><span class="ti dx">Casa</span><span class="ti dx">Ospite</span>' +
+      '<span class="ti dx">Camp.</span>' +
+      riga("Partite", c.n || 0, f.n || 0, l.n || 0) +
+      riga("Gol fatti a partita", numSto(c.fatti), numSto(f.fatti), numSto(l.fatti)) +
+      riga("Gol subiti a partita", numSto(c.subiti), numSto(f.subiti), numSto(l.subiti)) +
+      riga("Vinte", pc(c.v), pc(f.v), pc(l.v)) + riga("Pari", pc(c.x), pc(f.x), pc(l.x)) + riga("Perse", pc(c.p), pc(f.p), pc(l.p)) +
+      riga("Over 2,5", pc(c.over25), pc(f.over25), pc(l.over25)) + riga("Gol", pc(c.gol), pc(f.gol), pc(l.gol)) +
+      riga("Over 0,5 1° tempo", pc(c.over05_1t), pc(f.over05_1t), pc(l.over05_1t)) + "</div>" +
+      '<p class="testo fioco">Casa = la squadra di casa nelle partite in casa; ospite = l\'ospite nelle partite fuori; solo questo ' +
+      "campionato, stagione in corso. Per il campionato: fatti = gol di casa, subiti = gol dell'ospite, vinte/pari/perse = 1/X/2." +
+      ((c.n || 0) < 10 || (f.n || 0) < 10 ? " Con meno di 10 partite i numeri dicono poco." : "") +
+      " Solo informazione: lo storico non prevede meglio di Pinnacle.</p>";
+    function ultime(titolo, sq) {
+      var u = sq.ultime || [];
+      return '<div class="and-titolo">' + esc(titolo) + "</div>" + (u.length ? '<div class="sto-lista">' + u.map(function (r) {
+        var esito = r[2] > r[3] ? "V" : r[2] === r[3] ? "P" : "S";
+        return '<div class="sto-riga"><span class="sto-esito sto-' + esito + '">' + esito + "</span>" +
+          '<span class="sto-nome"><b>' + esc(r[1]) + "</b><small>" + esc(dataBreve(new Date(r[0] + "T12:00:00"))) +
+          (r[6] ? " · " + esc(r[6]) : "") + "</small></span>" +
+          '<span class="sto-ris"><b>' + r[2] + "-" + r[3] + "</b>" + (r[4] != null ? "<small>1T " + r[4] + "-" + r[5] + "</small>" : "") +
+          "</span></div>";
+      }).join("") + "</div>" : '<p class="testo fioco">Nessuna partita nell\'archivio (dal 1° gennaio 2026).</p>');
+    }
+    html += ultime(m.casa + ": ultime in casa", s.casa) + ultime(m.fuori + ": ultime fuori", s.fuori) +
+      '<p class="testo fioco">Risultati dalla parte della squadra (gol fatti-subiti). V vinta, P pari, S sconfitta. ' +
+      "Il nome della competizione compare quando non è questo campionato.</p>";
+    return html;
+  }
   function puntiAndamento(id, k) {
     var a = stato.and && stato.and.partite && stato.and.partite[id];
     return (a && a[k]) || null;
@@ -2855,6 +2908,9 @@
     var pt = semplice("pt_1x2", "1X2 primo tempo", false, ["1", "X", "2"]) +
       (ptou.length ? sezioneLinee(m, "pt_ou", "Under/Over primo tempo", ptou, filtro) : "");
     html += '<h2 class="titoletto">Primo tempo</h2>' + (pt || '<p class="testo fioco">Pinnacle non quota il primo tempo di questa partita.</p>');
+    // v30.0 (richiesta dell'utente): lo storico delle squadre
+    html += '<h2 class="titoletto">Storico</h2>' + sezione("sto|" + m.id, false, "Storico delle squadre",
+      "casa in casa, ospite fuori", function () { return bloccoStorico(m); });
     if (!r && data(m.inizio).getTime() > Date.now()) html += '<h2 class="titoletto">Avvisi</h2>' + sezioneAvvisoQuota(m);
     html += '<p class="nota">Quota = Pinnacle. Giusta e probabilità = senza il margine di Pinnacle. Nel grafico le quote di Pinnacle ' +
       "a ogni lettura in cui sono cambiate (più spesso nelle ultime 8 ore prima del via). La doppia chance è ricavata dall'1X2." +
@@ -3402,6 +3458,7 @@
     var lista = [caricaJson("palinsesto.json", "pal"), caricaJson("valuebet.json", "vb")];   // v29.9: niente movimenti.json
     // v28.4: andamento e registro si scaricano solo quando servono, poi si tengono aggiornati
     if (stato.and) lista.push(caricaJson("andamento.json", "and"));
+    if (stato.sto) lista.push(caricaJson("storico.json", "sto"));
     if (stato.movReg) lista.push(caricaJson("movimenti_registro.json", "movReg"));
     Promise.all(lista).then(function () {
       stato.palCaricato = true;

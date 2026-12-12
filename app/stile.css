@@ -644,3 +644,15 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 /* v29.5: il nome della partita apre il Palinsesto */
 a.link-partita { display: block; color: inherit; text-decoration: none; }
 a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: var(--turchese); white-space: nowrap; }
+
+/* v30.0: storico delle squadre nella pagina della partita */
+.sto-lista { display: flex; flex-direction: column; margin: 4px 0 10px; }
+.sto-riga { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--linea); }
+.sto-esito { width: 22px; height: 22px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; flex-shrink: 0; background: var(--carta2); color: var(--testo2); }
+.sto-esito.sto-V { background: rgba(25,158,112,.18); color: var(--turchese); }
+.sto-esito.sto-S { background: rgba(217,89,38,.18); color: #e8865a; }
+.sto-nome { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.sto-nome b { font-size: 13px; color: var(--testo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sto-nome small, .sto-ris small { font-size: 11px; color: var(--testo3); }
+.sto-ris { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.sto-ris b { font-size: 14px; color: var(--testo); }
