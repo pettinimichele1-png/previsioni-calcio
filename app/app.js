@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "30.3";
+  var VERSIONE_APP = "30.4";
 
   var stato = {
     dati: null,
@@ -2988,7 +2988,7 @@
   function vistaPalPartita(id) {
     var m = null;
     (stato.pal.partite || []).forEach(function (x) { if (x.id === id) m = x; });
-    var torna = stato.indietroPal, nomeTorna = !torna ? "Palinsesto" : torna.indexOf("#/valuebet") === 0 ? "Value bet" :
+    var torna = stato.indietroPal, nomeTorna = !torna ? "Palinsesto" : torna.indexOf("#/valuebet") === 0 ? "Value bet" : torna.indexOf("#/livevb") === 0 ? "Live value bet" :
       torna.indexOf("#/movimenti") === 0 ? "Movimenti" : torna === "#/" || torna === "#/oggi" ? "Oggi" : "Indietro";
     var indietro = '<a class="indietro" href="' + esc(torna || "#/palinsesto") + '">' + icona("sinistra") + esc(nomeTorna) + "</a>";
     if (!m) return indietro + '<div class="vuoto"><h3>Partita non trovata</h3>Forse è già passata o Pinnacle non la quota più.</div>';
@@ -3162,6 +3162,55 @@
     return vbScheda(g, mie, g.vantaggio, "Pinnacle da " + quota(g.quota_pinnacle_prima) + " a " + quota(g.quota_pinnacle) +
       " · trovata alle " + oraDi(data(g.trovato)) + ", " + prima + " prima del via · gioca solo da <b>" +
       quota(g.quota_minima) + "</b> in su", tipo);
+  }
+  // v30.4 (richiesta dell'utente): live value bet all'intervallo, pagina a parte (#/livevb)
+  function vbLiveScheda(g, mie) {
+    return vbScheda(g, mie, g.vantaggio, "Intervallo <b>" + esc(g.punteggio || "") + "</b> · trovata alle " + oraDi(data(g.trovato)) +
+      " · gioca solo da <b>" + quota(g.quota_minima) + "</b> in su, prima della ripresa" +
+      (g.ricavata ? " · giusta ricavata dall'Under/Over finale di Pinnacle" : ""));
+  }
+  function liveVoci(vb) {
+    return (vb.live || []).filter(function (g) { return !(g.quota > VB_QUOTA_MAX + 1e-9); })
+      .map(function (g) { return { tipo: "l", g: g, inizio: g.inizio }; });
+  }
+  function vistaLiveVb() {
+    var vb = stato.vb;
+    if (!vb) return testa("Live value bet", "") + senzaPalinsesto();
+    var mie = vbMie(), voci = liveVoci(vb), oggi = giornataDi(new Date());
+    var diOggi = vbOrdina(voci.filter(function (x) { return giornataDi(data(x.inizio)) === oggi; }));
+    var passate = voci.length - diOggi.length;
+    var html = testa("Live value bet", "All'intervallo · oggi " + diOggi.length + (diOggi.length === 1 ? " giocata" : " giocate"));
+    html += '<div class="corpo"><section class="riquadro carta">' +
+      vbConti(voci.map(function (x) { return x.g; }), mie).replace(/<p class="testo fioco">Rendimento[\s\S]*$/, "") +
+      '<p class="testo fioco">Rendimento = guadagno medio per 1 € giocato su ogni giocata finita.</p>' +
+      '<p class="testo fioco">Regole delle value bet: un sito italiano paga dal 7% al 40% sopra il prezzo giusto di Pinnacle, quota fino a 4,00. ' +
+      "Solo partite all'intervallo, controllate ogni 5 minuti dalle 8 alle 23: 1X2 e Under/Over del 2° tempo, Under/Over finali. " +
+      "Pinnacle nel live non quota il 2° tempo: il suo Under/Over del 2° tempo si ricava da quello finale (a 0-1, Over 1,5 finale = Over 0,5 del 2° tempo). " +
+      "Le quote live cambiano in fretta: gioca subito e solo se il sito paga ancora almeno la quota minima.</p></section>";
+    if (!diOggi.length) html += '<div class="vuoto piccolo">Nessuna live value bet oggi per ora.</div>';
+    diOggi.forEach(function (x) { html += vbLiveScheda(x.g, mie); });
+    html += linkRegistro("#/livevb/registro", passate ? passate + (passate === 1 ? " giocata" : " giocate") +
+      " dei giorni passati, con il risultato" : "Ancora niente: le giocate passano qui finita la giornata");
+    return html + "</div>";
+  }
+  function vistaLiveRegistro() {
+    var indietro = '<a class="indietro" href="#/livevb">' + icona("sinistra") + "Live value bet</a>";
+    var vb = stato.vb;
+    if (!vb) return indietro + senzaPalinsesto();
+    var mie = vbMie(), giorni = perGiornata(liveVoci(vb));
+    var html = indietro + testa("Registro live value bet", "Le giornate passate, dalle 7 alle 7 del giorno dopo") + '<div class="corpo">';
+    if (!giorni.length) html += '<div class="vuoto piccolo">Ancora nessuna giornata passata.</div>';
+    giorni.forEach(function (gr, i) {
+      var tutte = gr.voci.map(function (x) { return x.g; });
+      var chiuse = tutte.filter(function (g) { return g.guadagno != null && !g.annullata; });
+      var vinte = chiuse.filter(function (g) { return g.vinta; }).length;
+      var sunto = [tutte.length + (tutte.length === 1 ? " giocata" : " giocate"),
+                   chiuse.length ? "vinte " + vinte + " su " + chiuse.length : ""].filter(Boolean).join(" · ");
+      html += sezione("lvr|" + gr.k, i === 0, esc(titoloGiornata(gr.k)), esc(sunto), function () {
+        return vbOrdina(gr.voci).map(function (x) { return vbLiveScheda(x.g, mie); }).join("");
+      });
+    });
+    return html + "</div>";
   }
   function vbAltroScheda(g, mie, tipo) {
     return g.quota_pinnacle_prima != null ? vbRitardoScheda(g, mie, tipo && tipo + " · ritardo") : vbSegnaleScheda(g, mie, tipo);
@@ -3372,6 +3421,10 @@
       vista = "valuebet"; html = vistaValueBet();
     } else if (h === "#/valuebet/registro") {
       vista = "valuebet"; html = vistaVbRegistro();
+    } else if (h === "#/livevb") {
+      vista = "livevb"; html = vistaLiveVb();
+    } else if (h === "#/livevb/registro") {
+      vista = "livevb"; html = vistaLiveRegistro();
     } else if (h.indexOf("#/partita/") === 0) {
       vista = "partite"; html = stato.dati ? vistaDettaglio(decodeURIComponent(h.slice(10))) : senzaDati();
     } else if (h === "#/live" || h === "#/live/analisi") {
