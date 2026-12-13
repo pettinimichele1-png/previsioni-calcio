@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "31.6";
+  var VERSIONE_APP = "31.7";
 
   var stato = {
     dati: null,
@@ -3232,6 +3232,8 @@
       '<p class="testo fioco">' + nota + (g.clv != null ? " · CLV " + pctSegno(g.clv) : "") + "</p>" +
       (g.senza_risultato ? '<p class="testo fioco">Il risultato non arriva: api-football non segue questa partita. ' +
         "Non conta nel rendimento finché non lo inserisci tu con il pulsante qui sotto.</p>" :
+        g.a_mano && g.guadagno == null && !g.annullata ? '<p class="testo fioco">Hai inserito il finale, ma per questa giocata serve anche ' +
+          "il risultato del 1° tempo: toccando «Correggi risultato» aggiungilo.</p>" :
         g.a_mano ? '<p class="testo fioco">Risultato inserito a mano (api-football non segue questa partita).</p>' : g.rinviata ? '<p class="testo fioco">Spostata al ' + esc(dataBreve(data(g.rinviata))) +
         ": per i siti di solito è annullata. Non conta nel rendimento.</p>" : "") +
       vbMiaNota(g, mie) + vbMiaForm(g, mie) + vbRisultatoForm(g) + '<div class="riga-chip stretta">' + vbBottone(g, mie) + vbRisultatoBottone(g) + "</div></section>";
@@ -3253,7 +3255,7 @@
     }
     return '<div class="vb-ris tendina"><small>Finale</small><div class="vb-ris-riga">' + casella("fc", squadre[0] || "casa") +
       "<span>-</span>" + casella("ff", squadre[1] || "ospite") + "</div>" +
-      "<small>1° tempo (facoltativo, serve solo per le giocate sul 1° tempo)</small><div class=\"vb-ris-riga\">" +
+      "<small>1° tempo (serve per le giocate sul 1° e sul 2° tempo)</small><div class=\"vb-ris-riga\">" +
       casella("hc", "casa") + "<span>-</span>" + casella("hf", "ospite") + "</div>" +
       '<button class="chip attivo" data-vbrissalva="' + esc(vbChiaveRis(g)) + '">Salva risultato</button></div>';
   }
