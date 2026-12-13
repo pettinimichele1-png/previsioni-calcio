@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "30.8";
+  var VERSIONE_APP = "30.9";
 
   var stato = {
     dati: null,
@@ -34,6 +34,7 @@
     pal: null,                 // palinsesto.json (v26.5): partite con Pinnacle e stessa quota nel passato (v26.6)
     palCaricato: false,
     vb: null,                  // valuebet.json (v26.5): giocate della prova sulla carta
+    vbRis: null,               // v30.9: chiave della value bet con il modulo del risultato aperto
     mov: null,                 // movimenti.json (v27.9): movimenti forti di Pinnacle prima del via
     pGiorno: null,             // palinsesto: giorno scelto (all'inizio il primo)
     pLega: "tutte",            // palinsesto: campionato scelto
@@ -3175,10 +3176,62 @@
       sitiValore(g.siti_valore, "Siti italiani dal +3%, quando è stata trovata") +
       '<p class="testo fioco">' + nota + (g.clv != null ? " · CLV " + pctSegno(g.clv) : "") + "</p>" +
       (g.senza_risultato ? '<p class="testo fioco">Il risultato non arriva: api-football non segue questa partita. ' +
-        "Non conta nel rendimento finché non lo inserisci (scrivi a Claude come è finita).</p>" :
+        "Non conta nel rendimento finché non lo inserisci tu con il pulsante qui sotto.</p>" :
         g.a_mano ? '<p class="testo fioco">Risultato inserito a mano (api-football non segue questa partita).</p>' : g.rinviata ? '<p class="testo fioco">Spostata al ' + esc(dataBreve(data(g.rinviata))) +
         ": per i siti di solito è annullata. Non conta nel rendimento.</p>" : "") +
-      '<div class="riga-chip stretta">' + vbBottone(g, mie) + "</div></section>";
+      vbRisultatoForm(g) + '<div class="riga-chip stretta">' + vbBottone(g, mie) + vbRisultatoBottone(g) + "</div></section>";
+  }
+  // v30.9 (richiesta dell'utente): il risultato delle partite che api-football non segue si inserisce dall'app;
+  // lo salva il servizio delle notifiche (solo da un telefono iscritto) e valuebet.json si riscrive in un secondo
+  function vbChiaveRis(g) { return g.partita + "|" + String(g.inizio).slice(0, 10); }
+  function vbRisultatoBottone(g) {
+    if (!g.senza_risultato && !g.a_mano) return "";
+    var aperto = stato.vbRis === vbChiaveRis(g);
+    return '<button class="chip leggero' + (aperto ? " attivo" : "") + '" data-vbris="' + esc(vbChiaveRis(g)) + '">' +
+      (aperto ? "Chiudi" : g.a_mano ? "Correggi risultato" : "Inserisci risultato") + "</button>";
+  }
+  function vbRisultatoForm(g) {
+    if (!(g.senza_risultato || g.a_mano) || stato.vbRis !== vbChiaveRis(g)) return "";
+    var squadre = String(g.partita).split(" - ");
+    function casella(k, nome) {
+      return '<input type="number" inputmode="numeric" min="0" max="20" data-r="' + k + '" placeholder="' + esc(nome) + '">';
+    }
+    return '<div class="vb-ris tendina"><small>Finale</small><div class="vb-ris-riga">' + casella("fc", squadre[0] || "casa") +
+      "<span>-</span>" + casella("ff", squadre[1] || "ospite") + "</div>" +
+      "<small>1° tempo (facoltativo, serve solo per le giocate sul 1° tempo)</small><div class=\"vb-ris-riga\">" +
+      casella("hc", "casa") + "<span>-</span>" + casella("hf", "ospite") + "</div>" +
+      '<button class="chip attivo" data-vbrissalva="' + esc(vbChiaveRis(g)) + '">Salva risultato</button></div>';
+  }
+  function vbSalvaRisultato(chiave, scheda) {
+    var v = {};
+    Array.prototype.forEach.call(scheda.querySelectorAll("[data-r]"), function (x) { v[x.getAttribute("data-r")] = x.value.trim(); });
+    function gol(x) { return /^\d{1,2}$/.test(x) && +x <= 20 ? +x : null; }
+    var fc = gol(v.fc), ff = gol(v.ff), hc = gol(v.hc), hf = gol(v.hf);
+    if (fc == null || ff == null) { avviso("Scrivi i gol finali di tutte e due le squadre."); return; }
+    var conHt = v.hc !== "" || v.hf !== "";
+    if (conHt && (hc == null || hf == null)) { avviso("Il 1° tempo: scrivi i gol di tutte e due le squadre, o lascialo vuoto."); return; }
+    if (conHt && (hc > fc || hf > ff)) { avviso("Nel 1° tempo non possono esserci più gol che nel finale."); return; }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) { avviso("Questo telefono non può salvare il risultato."); return; }
+    navigator.serviceWorker.ready
+      .then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (iscr) {
+        if (!iscr) { avviso("Per salvare il risultato attiva prima le notifiche con la campanella in alto nella pagina Oggi."); return; }
+        return fetch("/api/notifiche/risultato", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: iscr.endpoint, chiave: chiave, ft: [fc, ff], ht: conHt ? [hc, hf] : null })
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            if (!r.ok) throw new Error(d.errore || r.status);
+          });
+        }).then(function () {
+          stato.vbRis = null;
+          return caricaJson("valuebet.json", "vb").then(function () {
+            ridisegnaFermo();
+            avviso("Risultato salvato: " + fc + "-" + ff + ". La giocata ora conta nel rendimento.");
+          });
+        });
+      })
+      .catch(function (e) { avviso("Non sono riuscito a salvare il risultato (" + e.message + "). Riprova."); });
   }
   function vistaValueBet() {
     var vb = stato.vb;
@@ -3664,6 +3717,12 @@
     else if (el.hasAttribute("data-ricarica")) { carica(); }
     else if (el.hasAttribute("data-campana")) { gestisciCampana(); }
     else if (el.hasAttribute("data-vbflag")) { vbSegna(el.getAttribute("data-vbflag")); ridisegnaFermo(); }
+    else if (el.hasAttribute("data-vbris")) {
+      var kr = el.getAttribute("data-vbris");
+      stato.vbRis = stato.vbRis === kr ? null : kr;
+      ridisegnaFermo();
+    }
+    else if (el.hasAttribute("data-vbrissalva")) { vbSalvaRisultato(el.getAttribute("data-vbrissalva"), el.closest("section")); }
   });
 
   // il dito sul grafico della prova mostra il saldo giocata per giocata

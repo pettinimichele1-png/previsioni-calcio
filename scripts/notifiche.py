@@ -43,6 +43,7 @@ import hmac
 import base64
 import struct
 import sqlite3
+import subprocess
 import hashlib
 import urllib.error
 import urllib.parse
@@ -425,6 +426,56 @@ def comando_soglie():
 #  servizio che riceve le iscrizioni
 # ---------------------------------------------------------------
 
+# v30.9: risultati inseriti dall'app per le value bet sulle partite che api-football non segue; li legge
+# ~/archivio_quote/palinsesto.py (risultati_a_mano.json), che poi riscrive valuebet.json
+VB_APP = os.environ.get("VALUEBET_DIR", "/var/www/previsioni/app")
+ARCHIVIO = os.path.expanduser("~/archivio_quote")
+A_MANO = os.path.join(ARCHIVIO, "risultati_a_mano.json")
+
+
+def salva_risultato(dati):
+    """Controlla e salva un risultato a mano; None se va bene, altrimenti il motivo."""
+    chiave = str(dati.get("chiave") or "")
+    try:
+        with open(os.path.join(VB_APP, "valuebet.json")) as f:
+            vb = json.load(f)
+    except (OSError, ValueError):
+        return "value bet non leggibili"
+    ammesse = {f"{g.get('partita')}|{str(g.get('inizio'))[:10]}" for k in ("segnali", "ritardi", "altri_segnali",
+               "altri_ritardi", "live") for g in vb.get(k) or [] if g.get("senza_risultato") or g.get("a_mano")}
+    if chiave not in ammesse:
+        return "partita non ammessa"
+
+    def gol(x):
+        n = int(x)
+        if not 0 <= n <= 20:
+            raise ValueError
+        return n
+    try:
+        fc, ff = gol(dati["ft"][0]), gol(dati["ft"][1])
+        ht = dati.get("ht")
+        if ht is not None:
+            hc, hf = gol(ht[0]), gol(ht[1])
+            if hc > fc or hf > ff:
+                return "il 1° tempo ha più gol del finale"
+    except (KeyError, TypeError, ValueError, IndexError):
+        return "gol non validi"
+    try:
+        with open(A_MANO) as f:
+            tutti = json.load(f)
+    except (OSError, ValueError):
+        tutti = {}
+    tutti[chiave] = {"ft": f"{fc}-{ff}", **({"ht": f"{hc}-{hf}"} if ht is not None else {}),
+                     "inserito": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    tmp = A_MANO + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(tutti, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, A_MANO)
+    subprocess.run(["/usr/bin/python3", "palinsesto.py", "valuebet"], cwd=ARCHIVIO, timeout=60,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return None
+
+
 class Gestore(BaseHTTPRequestHandler):
     def _risposta(self, codice, dati):
         corpo = json.dumps(dati).encode()
@@ -488,6 +539,17 @@ class Gestore(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return self._risposta(200, {"ok": True, "filtri": len(pulito["filtri"]), "quote": len(pulito["quote"])})
+        if percorso == "/api/notifiche/risultato":
+            # v30.9: solo da un telefono iscritto alle notifiche, come gli avvisi
+            conn = db()
+            try:
+                iscritto = conn.execute("SELECT 1 FROM iscrizioni WHERE endpoint = ?", (endpoint,)).fetchone()
+            finally:
+                conn.close()
+            if not iscritto:
+                return self._risposta(403, {"errore": "notifiche non attive su questo telefono"})
+            errore = salva_risultato(dati)
+            return self._risposta(400, {"errore": errore}) if errore else self._risposta(200, {"ok": True})
         if percorso == "/api/notifiche/disiscrivi":
             conn = db()
             conn.execute("DELETE FROM iscrizioni WHERE endpoint = ?", (endpoint,))
