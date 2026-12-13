@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "31.4";
+  var VERSIONE_APP = "31.5";
 
   var stato = {
     dati: null,
@@ -35,6 +35,7 @@
     palCaricato: false,
     vb: null,                  // valuebet.json (v26.5): giocate della prova sulla carta
     vbRis: null,               // v30.9: chiave della value bet con il modulo del risultato aperto
+    vbMod: null,               // v31.5: id della value bet con il modulo di quota e sito aperto
     mov: null,                 // movimenti.json (v27.9): movimenti forti di Pinnacle prima del via
     pGiorno: null,             // palinsesto: giorno scelto (all'inizio il primo)
     pLega: "tutte",            // palinsesto: campionato scelto
@@ -3107,8 +3108,60 @@
   }
   function vbSegna(id) {
     var m = vbMie();
-    if (m[id]) delete m[id]; else m[id] = Date.now();
+    if (m[id]) { delete m[id]; if (stato.vbMod === id) stato.vbMod = null; }
+    else { m[id] = { t: Date.now() }; stato.vbMod = id; }
     try { localStorage.setItem("vbGiocate", JSON.stringify(m)); } catch (e) {}
+  }
+  // v31.5 (richiesta dell'utente): con "L'ho giocata" anche la quota presa e il sito; prima era solo l'ora
+  // (un numero), e quelle vecchie valgono con la quota e il sito del segnale
+  function vbSalvaMia(id, scheda) {
+    var q = parseFloat(String((scheda.querySelector("[data-mia=q]") || {}).value || "").replace(",", "."));
+    var sito = String((scheda.querySelector("[data-mia=s]") || {}).value || "").trim().slice(0, 40);
+    if (!(q > 1 && q < 1000)) { avviso("Scrivi la quota che hai preso, per esempio 2,10."); return; }
+    if (!sito) { avviso("Scrivi il sito dove l'hai giocata."); return; }
+    var m = vbMie(), v = m[id];
+    m[id] = { t: v && v.t || (typeof v === "number" ? v : Date.now()), q: q, s: sito };
+    try { localStorage.setItem("vbGiocate", JSON.stringify(m)); } catch (e) {}
+    stato.vbMod = null;
+    avviso("Salvata: quota " + quota(q) + " su " + sito + ".");
+  }
+  // la giocata come l'hai fatta tu: quota e sito tuoi, guadagno ricalcolato (vinta = quota − 1, persa = −1)
+  function vbComeMia(g, mie) {
+    var v = mie[g.id];
+    if (!v || !v.q) return g;
+    var c = {};
+    for (var k in g) c[k] = g[k];
+    c.quota = v.q; c.sito = v.s || g.sito;
+    if (g.guadagno != null) c.guadagno = g.vinta ? v.q - 1 : -1;
+    return c;
+  }
+  function vbMine(gg, mie) {
+    return gg.filter(function (g) { return g.id && mie[g.id]; }).map(function (g) { return vbComeMia(g, mie); });
+  }
+  function vbMiaForm(g, mie) {
+    var v = mie[g.id];
+    if (!v || stato.vbMod !== g.id) return "";
+    var siti = {};
+    var vb = stato.vb || {};
+    ["segnali", "ritardi", "altri_segnali", "altri_ritardi", "live"].forEach(function (k) {
+      (vb[k] || []).forEach(function (x) {
+        if (x.sito) siti[x.sito] = 1;
+        (x.siti_valore || []).forEach(function (y) { if (y && y[0]) siti[y[0]] = 1; });
+      });
+    });
+    var nomi = Object.keys(siti).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+    return '<div class="vb-ris tendina"><small>La quota che hai preso e il sito</small><div class="vb-ris-riga">' +
+      '<input type="text" inputmode="decimal" data-mia="q" value="' + esc(String(v.q || g.quota || "").replace(".", ",")) + '" placeholder="quota">' +
+      '<input type="text" data-mia="s" list="vb-siti" value="' + esc(v.s || g.sito || "") + '" placeholder="sito">' +
+      '<datalist id="vb-siti">' + nomi.map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + "</datalist></div>" +
+      '<button class="chip attivo" data-vbmiasalva="' + esc(g.id) + '">Salva</button></div>';
+  }
+  function vbMiaNota(g, mie) {
+    var v = g.id && mie[g.id];
+    if (!v || !v.q || stato.vbMod === g.id) return "";
+    var c = vbComeMia(g, mie);
+    return '<p class="testo">Giocata da te a <b>' + quota(v.q) + "</b> su " + esc(v.s || g.sito) +
+      (c.guadagno != null && !g.annullata ? " · " + punti(c.guadagno) : "") + "</p>";
   }
   function vbRiga(nome, gg) {
     var valide = gg.filter(function (g) { return !g.annullata; });
@@ -3120,7 +3173,7 @@
       '</span><span class="c dx turchese">' + (chiuse.length ? pctSegno(somma / chiuse.length) : "–") + "</span>";
   }
   function vbConti(gg, mie, tipi) {
-    var mine = gg.filter(function (g) { return g.id && mie[g.id]; });
+    var mine = vbMine(gg, mie);
     var conClv = gg.filter(function (g) { return g.clv != null; });
     var clv = conClv.length ? conClv.reduce(function (a, g) { return a + g.clv; }, 0) / conClv.length : null;
     return '<div class="tabella"><span class="ti"></span><span class="ti dx">Giocate</span><span class="ti dx">Vinte</span>' +
@@ -3142,7 +3195,9 @@
     if (!g.id) return "";
     var si = !!mie[g.id];
     return '<button class="chip leggero' + (si ? " attivo" : "") + '" data-vbflag="' + esc(g.id) + '">' +
-      (si ? "✓ L'ho giocata" : "L'ho giocata") + "</button>";
+      (si ? "✓ L'ho giocata" : "L'ho giocata") + "</button>" +
+      (si && stato.vbMod !== g.id ? '<button class="chip leggero" data-vbmia="' + esc(g.id) + '">' +
+        (mie[g.id].q ? "Cambia quota e sito" : "Scrivi quota e sito") + "</button>" : "");
   }
   // v29.4 (richiesta dell'utente): tutti i siti italiani che pagano almeno il 3% sopra il giusto, dal migliore.
   // Voci [sito, quota, vantaggio] nelle value bet, [giocata, sito, quota, vantaggio] nei movimenti
@@ -3179,7 +3234,7 @@
         "Non conta nel rendimento finché non lo inserisci tu con il pulsante qui sotto.</p>" :
         g.a_mano ? '<p class="testo fioco">Risultato inserito a mano (api-football non segue questa partita).</p>' : g.rinviata ? '<p class="testo fioco">Spostata al ' + esc(dataBreve(data(g.rinviata))) +
         ": per i siti di solito è annullata. Non conta nel rendimento.</p>" : "") +
-      vbRisultatoForm(g) + '<div class="riga-chip stretta">' + vbBottone(g, mie) + vbRisultatoBottone(g) + "</div></section>";
+      vbMiaNota(g, mie) + vbMiaForm(g, mie) + vbRisultatoForm(g) + '<div class="riga-chip stretta">' + vbBottone(g, mie) + vbRisultatoBottone(g) + "</div></section>";
   }
   // v30.9 (richiesta dell'utente): il risultato delle partite che api-football non segue si inserisce dall'app;
   // lo salva il servizio delle notifiche (solo da un telefono iscritto) e valuebet.json si riscrive in un secondo
@@ -3489,7 +3544,7 @@
     html += '<div class="corpo">' + vbFiltriHtml(f);
     var tutteVb = voci.map(function (x) { return x.g; });
     html += vbAndamento(tutteVb, "tutte", "Andamento del registro", "Il grafico compare con almeno 2 giocate finite.");
-    html += vbAndamento(tutteVb.filter(function (g) { return g.id && mie[g.id]; }), "mie", "Andamento delle giocate da me",
+    html += vbAndamento(vbMine(tutteVb, mie), "mie", "Andamento delle giocate da me",
       "Tocca «L'ho giocata» sulle value bet che giochi: quando ne avrai almeno 2 finite, qui vedi il tuo andamento.");
     if (!giorni.length) html += '<div class="vuoto piccolo">' + (f.da || f.fino || f.mercato !== "tutti" ?
       "Nessuna giocata passata con questi filtri." : "Ancora nessuna giornata passata.") + "</div>";
@@ -3839,6 +3894,8 @@
       ridisegnaFermo();
     }
     else if (el.hasAttribute("data-vbfiltrivia")) { try { localStorage.removeItem("vbFiltro"); } catch (e) {} ridisegnaFermo(); }
+    else if (el.hasAttribute("data-vbmia")) { stato.vbMod = el.getAttribute("data-vbmia"); ridisegnaFermo(); }
+    else if (el.hasAttribute("data-vbmiasalva")) { vbSalvaMia(el.getAttribute("data-vbmiasalva"), el.closest("section")); ridisegnaFermo(); }
     else if (el.hasAttribute("data-vbrissalva")) { vbSalvaRisultato(el.getAttribute("data-vbrissalva"), el.closest("section")); }
   });
 

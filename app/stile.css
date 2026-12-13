@@ -695,3 +695,6 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 .vb-filtri { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 2px; }
 .vb-filtri .tendina { grid-column: auto; }
 .vb-filtri-via { align-self: flex-start; margin: -2px 2px 0; }
+
+/* v31.5: quota e sito della value bet giocata */
+.vb-ris input[data-mia="q"] { flex: 0 0 84px; }
