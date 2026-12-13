@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "30.7";
+  var VERSIONE_APP = "30.8";
 
   var stato = {
     dati: null,
@@ -3175,7 +3175,8 @@
       sitiValore(g.siti_valore, "Siti italiani dal +3%, quando è stata trovata") +
       '<p class="testo fioco">' + nota + (g.clv != null ? " · CLV " + pctSegno(g.clv) : "") + "</p>" +
       (g.senza_risultato ? '<p class="testo fioco">Il risultato non arriva: api-football non segue questa partita. ' +
-        "Non conta nel rendimento.</p>" : g.rinviata ? '<p class="testo fioco">Spostata al ' + esc(dataBreve(data(g.rinviata))) +
+        "Non conta nel rendimento finché non lo inserisci (scrivi a Claude come è finita).</p>" :
+        g.a_mano ? '<p class="testo fioco">Risultato inserito a mano (api-football non segue questa partita).</p>' : g.rinviata ? '<p class="testo fioco">Spostata al ' + esc(dataBreve(data(g.rinviata))) +
         ": per i siti di solito è annullata. Non conta nel rendimento.</p>" : "") +
       '<div class="riga-chip stretta">' + vbBottone(g, mie) + "</div></section>";
   }
