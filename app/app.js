@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "31.1";
+  var VERSIONE_APP = "31.2";
 
   var stato = {
     dati: null,
@@ -3441,20 +3441,58 @@
     var sinistra = g.X(i) / g.W * r.width;
     et.style.left = Math.max(0, Math.min(r.width - et.offsetWidth, sinistra - et.offsetWidth / 2)) + "px";
   }
+  // v31.2 (richiesta dell'utente): filtri del registro (quota da/fino a, mercato), per grafici e giornate;
+  // restano su questo telefono
+  var VB_QDA = [["0", "Tutte"], ["1.3", "1,30"], ["1.5", "1,50"], ["1.8", "1,80"], ["2", "2,00"], ["2.5", "2,50"], ["3", "3,00"]];
+  var VB_QFINO = [["0", "Tutte"], ["1.5", "1,50"], ["1.8", "1,80"], ["2", "2,00"], ["2.5", "2,50"], ["3", "3,00"], ["3.5", "3,50"]];
+  var VB_MERCATI = [["tutti", "Tutti"], ["1x2", "1X2"], ["uo", "Under/Over"], ["gg", "Gol/NoGol"], ["altri", "1° tempo e altri"]];
+  function vbFiltro() {
+    var f = {};
+    try { f = JSON.parse(localStorage.getItem("vbFiltro") || "{}") || {}; } catch (e) {}
+    return { da: Number(f.da) || 0, fino: Number(f.fino) || 0, mercato: f.mercato || "tutti" };
+  }
+  function vbMercato(g) {
+    var x = String(g.giocata || "");
+    if (/tempo/i.test(x)) return "altri";
+    if (x === "1" || x === "X" || x === "2") return "1x2";
+    if (/^(Over|Under) /.test(x)) return "uo";
+    if (x === "Gol" || x === "NoGol") return "gg";
+    return "altri";
+  }
+  function vbPassa(g, f) {
+    return !(f.da && g.quota < f.da - 1e-9) && !(f.fino && g.quota > f.fino + 1e-9) &&
+      (f.mercato === "tutti" || vbMercato(g) === f.mercato);
+  }
+  function vbFiltriHtml(f) {
+    function sel(campo, opzioni, val) {
+      return '<select data-vbfiltro="' + campo + '">' + opzioni.map(function (o) {
+        return '<option value="' + o[0] + '"' + (String(val) === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>";
+      }).join("") + "</select>";
+    }
+    var acceso = f.da || f.fino || f.mercato !== "tutti";
+    return '<div class="vb-filtri">' +
+      '<label class="tendina"><span>Quota da</span>' + sel("da", VB_QDA, f.da) + "</label>" +
+      '<label class="tendina"><span>Quota fino a</span>' + sel("fino", VB_QFINO, f.fino) + "</label>" +
+      '<label class="tendina"><span>Mercato</span>' + sel("mercato", VB_MERCATI, f.mercato) + "</label></div>" +
+      (acceso ? '<button class="chip leggero vb-filtri-via" data-vbfiltrivia="1">Togli i filtri</button>' : "");
+  }
   function vistaVbRegistro() {
     var indietro = '<a class="indietro" href="#/valuebet">' + icona("sinistra") + "Value bet</a>";
     var vb = stato.vb;
     if (!vb) return indietro + senzaPalinsesto();
     var mie = vbMie();
     // v29.7: una lista sola per giornata, senza la prova sulla carta (come la pagina Value bet)
-    var giorni = perGiornata(vbVoci(vb));
+    var f = vbFiltro();
+    var voci = vbVoci(vb).filter(function (x) { return vbPassa(x.g, f); });
+    var giorni = perGiornata(voci);
     var html = indietro + testa("Registro value bet", "Le giornate passate, dalle 7 alle 7 del giorno dopo");
-    html += '<div class="corpo">';
-    var tutteVb = vbVoci(vb).map(function (x) { return x.g; });
+    html += '<div class="corpo">' + vbFiltriHtml(f);
+    var tutteVb = voci.map(function (x) { return x.g; });
     html += vbAndamento(tutteVb, "tutte", "Andamento del registro", "Il grafico compare con almeno 2 giocate finite.");
     html += vbAndamento(tutteVb.filter(function (g) { return g.id && mie[g.id]; }), "mie", "Andamento delle giocate da me",
       "Tocca «L'ho giocata» sulle value bet che giochi: quando ne avrai almeno 2 finite, qui vedi il tuo andamento.");
-    if (!giorni.length) html += '<div class="vuoto piccolo">Ancora nessuna giornata passata.</div>';
+    if (!giorni.length) html += '<div class="vuoto piccolo">' + (f.da || f.fino || f.mercato !== "tutti" ?
+      "Nessuna giocata passata con questi filtri." : "Ancora nessuna giornata passata.") + "</div>";
     giorni.forEach(function (gr, i) {
       var tutte = gr.voci.map(function (x) { return x.g; });
       var chiuse = tutte.filter(function (g) { return g.guadagno != null && !g.annullata; });
@@ -3699,6 +3737,13 @@
       if (pan) pan.innerHTML = stoPannello();
       return;
     }
+    if (el && el.getAttribute && el.getAttribute("data-vbfiltro")) {   // v31.2: filtri del registro delle value bet
+      var vf = vbFiltro();
+      vf[el.getAttribute("data-vbfiltro")] = el.value;
+      try { localStorage.setItem("vbFiltro", JSON.stringify(vf)); } catch (e) {}
+      ridisegnaFermo();
+      return;
+    }
     if (el && el.getAttribute && el.getAttribute("data-pstoval")) { stato.stoNuovo.val = Number(String(el.value).replace(",", ".")) || 0; return; }
     if (!el || !el.getAttribute || !el.getAttribute("data-psel")) return;
     var campo = el.getAttribute("data-psel");
@@ -3793,6 +3838,7 @@
       stato.vbRis = stato.vbRis === kr ? null : kr;
       ridisegnaFermo();
     }
+    else if (el.hasAttribute("data-vbfiltrivia")) { try { localStorage.removeItem("vbFiltro"); } catch (e) {} ridisegnaFermo(); }
     else if (el.hasAttribute("data-vbrissalva")) { vbSalvaRisultato(el.getAttribute("data-vbrissalva"), el.closest("section")); }
   });
 

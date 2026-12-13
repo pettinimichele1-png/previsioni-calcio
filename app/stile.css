@@ -690,3 +690,8 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 .vb-and-legenda i.giu { border-top-color: var(--arancio); }
 .vb-and-legenda i.atteso { border-top: 2px dashed var(--testo3); }
 .grafico-box .g-etichetta small { white-space: normal; max-width: 240px; }
+
+/* v31.2: filtri del registro delle value bet */
+.vb-filtri { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 2px; }
+.vb-filtri .tendina { grid-column: auto; }
+.vb-filtri-via { align-self: flex-start; margin: -2px 2px 0; }
