@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "31.0";
+  var VERSIONE_APP = "31.1";
 
   var stato = {
     dati: null,
@@ -3374,8 +3374,13 @@
     var d = daChiave(k);
     return GIORNI_LUNGHI[d.getDay()] + " " + d.getDate() + " " + MESI[d.getMonth()];
   }
-  // v31.0 (richiesta dell'utente): andamento giocata per giocata, con 1 € su ogni giocata finita, accanto a quello
-  // atteso dal prezzo giusto di Pinnacle (quota × probabilità − 1); uno per tutte e uno per le "L'ho giocata"
+  // v31.0 (richiesta dell'utente): andamento giocata per giocata accanto a quello atteso dal prezzo giusto di Pinnacle
+  // (quota × probabilità − 1); uno per tutte e uno per le "L'ho giocata". v31.1: in punti come i tipster, senza euro
+  // (vinta = quota − 1, persa = −1)
+  function punti(v) {
+    var s = Math.abs(v).toFixed(2).replace(".", ",");
+    return (v < -0.004 ? "−" : v > 0.004 ? "+" : "") + s + (Math.abs(Math.abs(v) - 1) < 0.005 ? " punto" : " punti");
+  }
   function vbAndamento(gg, id, titolo, vuoto) {
     var chiuse = gg.filter(function (g) { return g.guadagno != null && !g.annullata; })
       .sort(function (a, b) { return a.inizio < b.inizio ? -1 : a.inizio > b.inizio ? 1 : 0; });
@@ -3398,11 +3403,11 @@
     stato.graficiVb = stato.graficiVb || {};
     stato.graficiVb[id] = { reale: reale, atteso: atteso, chiuse: chiuse, W: W, X: X, Y: Y };
     var y0 = Y(0).toFixed(1), giu2 = reale[n] < 0;
-    html += '<div class="soldi-testa"><div class="soldi' + (giu2 ? " arancio" : " turchese") + '">' + euro(reale[n], true) + "</div>" +
-      '<div class="soldi-ieri">atteso ' + euro(atteso[n], true) + "</div></div>" +
-      '<p class="testo fioco">' + n + " giocate finite, vinte " + vinte + " · con 1 € su ogni giocata</p>" +
+    html += '<div class="soldi-testa"><div class="soldi' + (giu2 ? " arancio" : " turchese") + '">' + punti(reale[n]) + "</div>" +
+      '<div class="soldi-ieri">atteso ' + punti(atteso[n]) + "</div></div>" +
+      '<p class="testo fioco">' + n + " giocate finite, vinte " + vinte + " · vinta = quota − 1 punti, persa = −1</p>" +
       '<div class="grafico-box" data-graficovb="' + id + '"><svg class="grafico" viewBox="0 0 ' + W + " " + H +
-      '" role="img" aria-label="' + esc(titolo) + ': guadagno giocata per giocata e guadagno atteso">' +
+      '" role="img" aria-label="' + esc(titolo) + ': punteggio giocata per giocata e punteggio atteso">' +
       '<line class="g-zero" x1="14" x2="' + W + '" y1="' + y0 + '" y2="' + y0 + '"></line>' +
       '<text class="g-asse" x="0" y="' + (Y(0) + 3.5).toFixed(1) + '">0</text>' +
       '<path class="g-atteso" d="' + linea(atteso) + '"></path>' +
@@ -3412,7 +3417,7 @@
       '<circle class="g-punto mobile" data-gv="dito" cx="0" cy="0" r="4.5" style="display:none"></circle></svg>' +
       '<div class="g-etichetta" data-gv="etichetta" hidden><b></b><small></small></div></div>' +
       '<div class="asse"><span>' + esc(dataBreve(data(chiuse[0].inizio))) + "</span><span>" + esc(dataBreve(data(chiuse[n - 1].inizio))) + "</span></div>" +
-      '<div class="vb-and-legenda"><span><i class="reale' + (giu2 ? " giu" : "") + '"></i>Guadagno reale</span>' +
+      '<div class="vb-and-legenda"><span><i class="reale' + (giu2 ? " giu" : "") + '"></i>Punteggio reale</span>' +
       '<span><i class="atteso"></i>Atteso dal prezzo di Pinnacle</span></div>' +
       '<p class="testo fioco">Tocca il grafico per vedere giocata per giocata. Con poche giocate il reale oscilla molto attorno all\'atteso: conta la tendenza.</p></section>';
     return html;
@@ -3429,7 +3434,7 @@
     croce.setAttribute("x1", g.X(i).toFixed(1)); croce.setAttribute("x2", g.X(i).toFixed(1)); croce.style.display = "";
     dito.setAttribute("cx", g.X(i).toFixed(1)); dito.setAttribute("cy", g.Y(g.reale[i]).toFixed(1)); dito.style.display = "";
     var c = g.chiuse[i - 1];
-    et.querySelector("b").textContent = euro(g.reale[i], true) + " (atteso " + euro(g.atteso[i], true) + ")";
+    et.querySelector("b").textContent = punti(g.reale[i]) + " (atteso " + punti(g.atteso[i]) + ")";
     et.querySelector("small").textContent = "dopo " + i + (i === 1 ? " giocata" : " giocate") + " · " + dataBreve(data(c.inizio)) + " " +
       c.partita + ": " + c.giocata + " " + (c.vinta ? "vinta" : "persa") + " " + (c.risultato || "");
     et.hidden = false;
