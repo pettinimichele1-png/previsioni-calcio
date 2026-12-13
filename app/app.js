@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "30.9";
+  var VERSIONE_APP = "31.0";
 
   var stato = {
     dati: null,
@@ -3374,6 +3374,68 @@
     var d = daChiave(k);
     return GIORNI_LUNGHI[d.getDay()] + " " + d.getDate() + " " + MESI[d.getMonth()];
   }
+  // v31.0 (richiesta dell'utente): andamento giocata per giocata, con 1 € su ogni giocata finita, accanto a quello
+  // atteso dal prezzo giusto di Pinnacle (quota × probabilità − 1); uno per tutte e uno per le "L'ho giocata"
+  function vbAndamento(gg, id, titolo, vuoto) {
+    var chiuse = gg.filter(function (g) { return g.guadagno != null && !g.annullata; })
+      .sort(function (a, b) { return a.inizio < b.inizio ? -1 : a.inizio > b.inizio ? 1 : 0; });
+    var html = '<section class="riquadro carta"><h3 class="vb-and-titolo">' + esc(titolo) + "</h3>";
+    if (chiuse.length < 2) return html + '<p class="testo fioco">' + vuoto + "</p></section>";
+    var reale = [0], atteso = [0];
+    chiuse.forEach(function (g) {
+      reale.push(reale[reale.length - 1] + g.guadagno);
+      atteso.push(atteso[atteso.length - 1] + (g.p_pinnacle ? g.p_pinnacle * g.quota - 1 : 0));
+    });
+    var n = chiuse.length, vinte = chiuse.filter(function (g) { return g.vinta; }).length;
+    var W = 326, H = 140, sx = 18, dx = 10, su = 10, giu = 10;
+    var tutti = reale.concat(atteso);
+    var min = Math.min(0, Math.min.apply(null, tutti)), max = Math.max(0, Math.max.apply(null, tutti));
+    var margine = (max - min) * 0.08 || 1;
+    min -= margine; max += margine;
+    function X(i) { return sx + (W - sx - dx) * i / n; }
+    function Y(v) { return su + (H - su - giu) * (1 - (v - min) / (max - min)); }
+    function linea(pp) { return pp.map(function (v, i) { return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); }).join(" "); }
+    stato.graficiVb = stato.graficiVb || {};
+    stato.graficiVb[id] = { reale: reale, atteso: atteso, chiuse: chiuse, W: W, X: X, Y: Y };
+    var y0 = Y(0).toFixed(1), giu2 = reale[n] < 0;
+    html += '<div class="soldi-testa"><div class="soldi' + (giu2 ? " arancio" : " turchese") + '">' + euro(reale[n], true) + "</div>" +
+      '<div class="soldi-ieri">atteso ' + euro(atteso[n], true) + "</div></div>" +
+      '<p class="testo fioco">' + n + " giocate finite, vinte " + vinte + " · con 1 € su ogni giocata</p>" +
+      '<div class="grafico-box" data-graficovb="' + id + '"><svg class="grafico" viewBox="0 0 ' + W + " " + H +
+      '" role="img" aria-label="' + esc(titolo) + ': guadagno giocata per giocata e guadagno atteso">' +
+      '<line class="g-zero" x1="14" x2="' + W + '" y1="' + y0 + '" y2="' + y0 + '"></line>' +
+      '<text class="g-asse" x="0" y="' + (Y(0) + 3.5).toFixed(1) + '">0</text>' +
+      '<path class="g-atteso" d="' + linea(atteso) + '"></path>' +
+      '<path class="g-linea' + (giu2 ? " giu" : "") + '" d="' + linea(reale) + '"></path>' +
+      '<line class="g-croce" data-gv="croce" x1="0" x2="0" y1="' + su + '" y2="' + (H - giu) + '" style="display:none"></line>' +
+      '<circle class="g-punto' + (giu2 ? " giu" : "") + '" cx="' + X(n).toFixed(1) + '" cy="' + Y(reale[n]).toFixed(1) + '" r="4.5"></circle>' +
+      '<circle class="g-punto mobile" data-gv="dito" cx="0" cy="0" r="4.5" style="display:none"></circle></svg>' +
+      '<div class="g-etichetta" data-gv="etichetta" hidden><b></b><small></small></div></div>' +
+      '<div class="asse"><span>' + esc(dataBreve(data(chiuse[0].inizio))) + "</span><span>" + esc(dataBreve(data(chiuse[n - 1].inizio))) + "</span></div>" +
+      '<div class="vb-and-legenda"><span><i class="reale' + (giu2 ? " giu" : "") + '"></i>Guadagno reale</span>' +
+      '<span><i class="atteso"></i>Atteso dal prezzo di Pinnacle</span></div>' +
+      '<p class="testo fioco">Tocca il grafico per vedere giocata per giocata. Con poche giocate il reale oscilla molto attorno all\'atteso: conta la tendenza.</p></section>';
+    return html;
+  }
+  function toccoVb(ev) {
+    var box = ev.target.closest && ev.target.closest("[data-graficovb]");
+    var g = box && stato.graficiVb && stato.graficiVb[box.getAttribute("data-graficovb")];
+    if (!g) return;
+    var r = box.querySelector("svg").getBoundingClientRect();
+    if (!r.width) return;
+    var x = (ev.clientX - r.left) / r.width * g.W, n = g.chiuse.length, i = 1, meglio = Infinity;
+    for (var k = 1; k <= n; k++) { var dd = Math.abs(g.X(k) - x); if (dd < meglio) { meglio = dd; i = k; } }
+    var croce = box.querySelector('[data-gv="croce"]'), dito = box.querySelector('[data-gv="dito"]'), et = box.querySelector('[data-gv="etichetta"]');
+    croce.setAttribute("x1", g.X(i).toFixed(1)); croce.setAttribute("x2", g.X(i).toFixed(1)); croce.style.display = "";
+    dito.setAttribute("cx", g.X(i).toFixed(1)); dito.setAttribute("cy", g.Y(g.reale[i]).toFixed(1)); dito.style.display = "";
+    var c = g.chiuse[i - 1];
+    et.querySelector("b").textContent = euro(g.reale[i], true) + " (atteso " + euro(g.atteso[i], true) + ")";
+    et.querySelector("small").textContent = "dopo " + i + (i === 1 ? " giocata" : " giocate") + " · " + dataBreve(data(c.inizio)) + " " +
+      c.partita + ": " + c.giocata + " " + (c.vinta ? "vinta" : "persa") + " " + (c.risultato || "");
+    et.hidden = false;
+    var sinistra = g.X(i) / g.W * r.width;
+    et.style.left = Math.max(0, Math.min(r.width - et.offsetWidth, sinistra - et.offsetWidth / 2)) + "px";
+  }
   function vistaVbRegistro() {
     var indietro = '<a class="indietro" href="#/valuebet">' + icona("sinistra") + "Value bet</a>";
     var vb = stato.vb;
@@ -3383,6 +3445,10 @@
     var giorni = perGiornata(vbVoci(vb));
     var html = indietro + testa("Registro value bet", "Le giornate passate, dalle 7 alle 7 del giorno dopo");
     html += '<div class="corpo">';
+    var tutteVb = vbVoci(vb).map(function (x) { return x.g; });
+    html += vbAndamento(tutteVb, "tutte", "Andamento del registro", "Il grafico compare con almeno 2 giocate finite.");
+    html += vbAndamento(tutteVb.filter(function (g) { return g.id && mie[g.id]; }), "mie", "Andamento delle giocate da me",
+      "Tocca «L'ho giocata» sulle value bet che giochi: quando ne avrai almeno 2 finite, qui vedi il tuo andamento.");
     if (!giorni.length) html += '<div class="vuoto piccolo">Ancora nessuna giornata passata.</div>';
     giorni.forEach(function (gr, i) {
       var tutte = gr.voci.map(function (x) { return x.g; });
@@ -3731,6 +3797,8 @@
   schermo.addEventListener("pointerdown", toccoAndamento);
   schermo.addEventListener("pointermove", toccoAndamento);
   schermo.addEventListener("pointermove", mostraPunto);
+  schermo.addEventListener("pointerdown", toccoVb);   // v31.0
+  schermo.addEventListener("pointermove", toccoVb);
   schermo.addEventListener("pointerleave", function (ev) {
     if (ev.target.hasAttribute && ev.target.hasAttribute("data-grafico")) nascondiPunto();
   }, true);

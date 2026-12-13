@@ -678,3 +678,15 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 .vb-ris-riga { display: flex; align-items: center; gap: 8px; }
 .vb-ris-riga span { color: var(--testo3); font-weight: 700; }
 .vb-ris .chip { align-self: flex-start; margin-top: 4px; }
+
+/* v31.0: andamento delle value bet nel registro */
+.vb-and-titolo { margin: 0 0 4px; font-family: var(--titolo); font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--testo2, var(--testo)); }
+.soldi.turchese { color: var(--turchese); }
+.soldi.arancio { color: var(--arancio); }
+.g-atteso { fill: none; stroke: var(--testo3); stroke-width: 1.6; stroke-dasharray: 5 4; stroke-linecap: round; }
+.vb-and-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 12px; color: var(--testo3); }
+.vb-and-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.vb-and-legenda i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--turchese); }
+.vb-and-legenda i.giu { border-top-color: var(--arancio); }
+.vb-and-legenda i.atteso { border-top: 2px dashed var(--testo3); }
+.grafico-box .g-etichetta small { white-space: normal; max-width: 240px; }
