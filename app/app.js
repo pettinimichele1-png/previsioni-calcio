@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "30.6";
+  var VERSIONE_APP = "30.7";
 
   var stato = {
     dati: null,
@@ -3131,7 +3131,9 @@
   }
   function vbEsito(g) {
     var d = data(g.inizio);
-    return g.annullata ? '<span class="badge">ANNULLATA</span>' :
+    // v30.7: rinviata a un altro giorno, o partita senza risultato (il fornitore dei risultati non la segue)
+    return g.annullata ? '<span class="badge">' + (g.rinviata ? "RINVIATA" : "ANNULLATA") + "</span>" :
+      g.senza_risultato ? '<span class="badge">SENZA RISULTATO</span>' :
       g.guadagno != null ? '<span class="badge' + (g.vinta ? " uff" : "") + '">' + (g.vinta ? "VINTA " : "PERSA ") + esc(g.risultato) + "</span>" :
       d.getTime() > Date.now() ? '<span class="tag-valore">DA GIOCARE</span>' : '<span class="badge">IN CORSO</span>';
   }
@@ -3172,6 +3174,9 @@
       pctSegno(vant) + "</span></div>" +
       sitiValore(g.siti_valore, "Siti italiani dal +3%, quando è stata trovata") +
       '<p class="testo fioco">' + nota + (g.clv != null ? " · CLV " + pctSegno(g.clv) : "") + "</p>" +
+      (g.senza_risultato ? '<p class="testo fioco">Il risultato non arriva: api-football non segue questa partita. ' +
+        "Non conta nel rendimento.</p>" : g.rinviata ? '<p class="testo fioco">Spostata al ' + esc(dataBreve(data(g.rinviata))) +
+        ": per i siti di solito è annullata. Non conta nel rendimento.</p>" : "") +
       '<div class="riga-chip stretta">' + vbBottone(g, mie) + "</div></section>";
   }
   function vistaValueBet() {
