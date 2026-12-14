@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "31.8";
+  var VERSIONE_APP = "31.9";
 
   var stato = {
     dati: null,
@@ -2878,10 +2878,11 @@
       ["gol", "Gol (segnano tutte e due)"], ["segna", "Ha segnato"],
       ["cs", "Non ha subito gol"], ["v", "Vinte"], ["x", "Pari"], ["p", "Perse"]] },
     { gruppo: "Media a partita", voci: [["mf", "Gol fatti"], ["ms", "Gol subiti"], ["mt", "Gol totali"], ["m1t", "Gol nel 1° tempo"],
-      ["mf1t", "Gol fatti nel 1° tempo"], ["ms1t", "Gol subiti nel 1° tempo"]] }
+      ["mf1t", "Gol fatti nel 1° tempo"], ["ms1t", "Gol subiti nel 1° tempo"],
+      ["m2t", "Gol nel 2° tempo"], ["mf2t", "Gol fatti nel 2° tempo"], ["ms2t", "Gol subiti nel 2° tempo"]] }
   ];
-  var STO_MEDIE = { mf: 1, ms: 1, mt: 1, m1t: 1, mf1t: 1, ms1t: 1 };   // v31.8: fatti e subiti nel 1° tempo
-  var STO_PRIMO_TEMPO = { p05: 1, p15: 1, q05: 1, q15: 1, m1t: 1, mf1t: 1, ms1t: 1 };
+  var STO_MEDIE = { mf: 1, ms: 1, mt: 1, m1t: 1, mf1t: 1, ms1t: 1, m2t: 1, mf2t: 1, ms2t: 1 };   // v31.8-31.9: 1° e 2° tempo
+  var STO_PRIMO_TEMPO = { p05: 1, p15: 1, q05: 1, q15: 1, m1t: 1, mf1t: 1, ms1t: 1, m2t: 1, mf2t: 1, ms2t: 1 };
   function stoCriteri() {
     try { var v = JSON.parse(stato.pSto || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
   }
@@ -2925,6 +2926,9 @@
       case "m1t": return media(function (r) { return r[2] + r[3]; });
       case "mf1t": return media(function (r) { return r[2]; });
       case "ms1t": return media(function (r) { return r[3]; });
+      case "m2t": return media(function (r) { return r[0] + r[1] - r[2] - r[3]; });   // v31.9: 2° tempo = finale meno 1° tempo
+      case "mf2t": return media(function (r) { return r[0] - r[2]; });
+      case "ms2t": return media(function (r) { return r[1] - r[3]; });
     }
     return null;
   }
