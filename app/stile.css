@@ -551,7 +551,7 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .pal-conta { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--testo); color: var(--fondo); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
 .pal-attivi { display: flex; flex-wrap: wrap; gap: 5px; }
 .pal-attivi:empty { display: none; }
-.pal-chip { height: 28px; padding: 0 9px; border-radius: 14px; border: 1px solid var(--grigio-forte); background: var(--carta); color: var(--testo); font: 700 12px var(--corpo); cursor: pointer; }
+.pal-chip { min-height: 28px; max-width: 100%; padding: 4px 10px; line-height: 1.3; text-align: left; border-radius: 14px; border: 1px solid var(--grigio-forte); background: var(--carta); color: var(--testo); font: 700 12px var(--corpo); cursor: pointer; }
 .pal-chip span { color: var(--testo3); font-size: 14px; margin-left: 2px; }
 /* v28.5: il pannello scorre dentro di sé; "Azzera tutto" e "Fatto" restano sempre visibili sotto */
 .pal-pannello { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid var(--linea); }
