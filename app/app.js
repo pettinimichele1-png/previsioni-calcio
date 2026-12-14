@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "32.0";
+  var VERSIONE_APP = "32.1";
 
   var stato = {
     dati: null,
@@ -2297,14 +2297,19 @@
       "e, come mercato, Over 0,5 1° tempo.</p>";
     return h;
   }
+  // v32.1 (scelta dell'utente): al posto dei 7 filtri pronti di prima, i tre provati sull'archivio per i gol in ritardo
+  function sto(chi, cosa, val, n) { return { chi: chi, cosa: cosa, op: "min", val: val, n: n }; }
+  function qmax(k, nome, val) { return { k: k, nome: nome, op: "max", val: val }; }
   var FILTRI_PRONTI = [
-    { id: "favorita", nome: "Favorita netta", f: { pMercato: "1x2", pPmin: 65, pOrdine: "prob" } },
-    { id: "pioggia", nome: "Pioggia di gol", f: { pMercato: "k:ou_2.5", pEsito: "Over", pPmin: 60, pOrdine: "prob" } },
-    { id: "chiuse", nome: "Partite chiuse", f: { pMercato: "k:ou_2.5", pEsito: "Under", pPmin: 55, pOrdine: "prob" } },
-    { id: "gol", nome: "Gol sicuro", f: { pMercato: "gng", pEsito: "Gol", pPmin: 60, pOrdine: "prob" } },
-    { id: "over15", nome: "Over 1,5 sicuro", f: { pMercato: "k:ou_1.5", pEsito: "Over", pPmin: 80, pOrdine: "prob" } },
-    { id: "pareggio", nome: "Pareggio probabile", f: { pMercato: "1x2", pEsito: "X", pPmin: 30, pOrdine: "prob" } },
-    { id: "quote", nome: "Quote 1,50–2,00", f: { pQmin: 5, pQmax: 10, pOrdine: "prob" } }
+    { id: "casa_gol", nome: "casa gol 0-0 max25'65'", f: {
+      pQuote: JSON.stringify([qmax("1x2", "1", 1.35), qmax("ou_2.5", "Over 2,5", 1.65)]),
+      pSto: JSON.stringify([sto("cc", "mf", 2, 5), sto("of", "ms", 1.4, 5)]) } },
+    { id: "ospite_gol", nome: "ospite gol 0-0 max25'65'", f: {
+      pQuote: JSON.stringify([qmax("1x2", "2", 1.45), qmax("ou_2.5", "Over 2,5", 1.7)]),
+      pSto: JSON.stringify([sto("of", "mf", 1.8, 5), sto("cc", "ms", 1.2, 5)]) } },
+    { id: "over05_00", nome: "over 0,5 su 0-0", f: {
+      pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.8)]),
+      pSto: JSON.stringify([sto("ct", "o05", 8, 8), sto("ot", "o05", 8, 8), sto("cc", "o15", 4, 5), sto("of", "o15", 4, 5)]) } }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
