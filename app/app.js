@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "31.7";
+  var VERSIONE_APP = "31.8";
 
   var stato = {
     dati: null,
@@ -49,6 +49,8 @@
     pPref: false,              // palinsesto (v30.6): solo le partite preferite
     pEsito: "tutti",           // palinsesto (v28.7): esito scelto (1, X, Over, Gol...); pMercato può essere anche "k:ou_1.5"
     pSto: "[]",                // palinsesto (v30.2): criteri sullo storico, come testo JSON (così si confrontano e si salvano)
+    pQuote: "[]",              // palinsesto (v31.8): quote di un mercato qualsiasi ({k, nome, op, val}), come testo JSON
+    qNuovo: { sel: "ou_2.5|Over 2,5", op: "max", val: 1.9 },   // v31.8: il criterio sulla quota che si sta preparando
     stoNuovo: { chi: "cc", cosa: "o15", op: "min", val: 8, n: 10 },   // v30.2: il criterio che si sta preparando
     tog: {},                   // v28.4: sezioni aperte (pagina della partita, registri)
     andLinea: {},              // v28.4: linea di Under/Over scelta per il grafico
@@ -2079,15 +2081,16 @@
     return '<label class="tendina' + (largo ? " larga" : "") + '"><span>' + etichetta + "</span>" + selectP(campo, opzioni) + "</label>";
   }
   function selectP(campo, opzioni, cls, nome) {
+    var attuale = campo === "pLega" && legheScelte().length > 1 ? "__piu" : stato[campo];
     var html = '<select data-psel="' + campo + '" data-agg="sel-' + campo + '"' + (cls ? ' class="' + cls + '"' : "") +
                (nome ? ' aria-label="' + nome + '"' : "") + ">";
     opzioni.forEach(function (o) {
       if (o.gruppo) {
         html += '<optgroup label="' + esc(o.gruppo) + '">' + o.voci.map(function (v) {
-          return '<option value="' + esc(v[0]) + '"' + (stato[campo] === v[0] ? " selected" : "") + ">" + esc(v[1]) + "</option>";
+          return '<option value="' + esc(v[0]) + '"' + (attuale === v[0] ? " selected" : "") + ">" + esc(v[1]) + "</option>";
         }).join("") + "</optgroup>";
       } else {
-        html += '<option value="' + esc(o[0]) + '"' + (stato[campo] === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>";
+        html += '<option value="' + esc(o[0]) + '"' + (attuale === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>";
       }
     });
     return html + "</select>";
@@ -2149,7 +2152,7 @@
   function filtriAccesi() {
     var v = [];
     if (stato.pOra !== "tutte") v.push(["pOra", nomeFasciaOra(stato.pOra)]);
-    if (stato.pLega !== "tutte") v.push(["pLega", nomeLega(stato.pLega).nome]);
+    legheScelte().forEach(function (l, i) { v.push(["pLega:" + i, nomeLega(l).nome]); });
     if (stato.pMercato !== "tutti") v.push(["pMercato", nomeMercatoFiltro(stato.pMercato)]);
     if (stato.pEsito !== "tutti") v.push(["pEsito", "Esito " + stato.pEsito]);
     if (stato.pQmin > 0 || stato.pQmax < Q_ULTIMO) {
@@ -2163,6 +2166,7 @@
     }
     if (stato.pOrdine !== "ora") v.push(["pOrdine", nomeOpzione(P_ORDINI, stato.pOrdine)]);
     stoCriteri().forEach(function (c, i) { v.push(["sto:" + i, stoEtichetta(c)]); });   // v30.2
+    quoteCriteri().forEach(function (c, i) { v.push(["q:" + i, etichettaQuota(c)]); });   // v31.8
     return v;
   }
   function togliFiltro(k) {
@@ -2172,6 +2176,16 @@
     else if (k === "pMercato") { stato.pMercato = "tutti"; stato.pEsito = "tutti"; }
     else if (k === "pEsito") stato.pEsito = "tutti";
     else if (k === "pOrdine") stato.pOrdine = "ora";
+    else if (k.indexOf("pLega:") === 0) {
+      var ll = legheScelte();
+      ll.splice(Number(k.slice(6)), 1);
+      scriviLeghe(ll);
+    }
+    else if (k.indexOf("q:") === 0) {
+      var qq = quoteCriteri();
+      qq.splice(Number(k.slice(2)), 1);
+      stato.pQuote = JSON.stringify(qq);
+    }
     else if (k.indexOf("sto:") === 0) {
       var cr = stoCriteri();
       cr.splice(Number(k.slice(4)), 1);
@@ -2210,9 +2224,79 @@
     return ["1", "X", "2", "1X", "12", "X2", "Gol", "NoGol", "Over", "Under"];
   }
   // v28.9 (sul modello di OddAlerts): filtri pronti da un tocco e filtri salvati dall'utente (in questo telefono)
-  var CAMPI_FILTRO = ["pOra", "pLega", "pMercato", "pEsito", "pQmin", "pQmax", "pPmin", "pPmax", "pOrdine", "pSto"];
+  var CAMPI_FILTRO = ["pOra", "pLega", "pMercato", "pEsito", "pQmin", "pQmax", "pPmin", "pPmax", "pOrdine", "pSto", "pQuote"];
   var FILTRO_VUOTO = { pOra: "tutte", pLega: "tutte", pMercato: "tutti", pEsito: "tutti", pQmin: 0, pQmax: 24,
-                       pPmin: 0, pPmax: 100, pOrdine: "ora", pSto: "[]" };
+                       pPmin: 0, pPmax: 100, pOrdine: "ora", pSto: "[]", pQuote: "[]" };
+  // v31.8 (richiesta dell'utente): più campionati insieme. pLega resta "tutte" o un nome (come prima, anche nei filtri
+  // salvati); con due o più campionati diventa la lista in JSON
+  function legheScelte() {
+    var v = stato.pLega;
+    if (!v || v === "tutte") return [];
+    if (v.charAt(0) === "[") { try { var l = JSON.parse(v); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+    return [v];
+  }
+  function scriviLeghe(l) { stato.pLega = !l.length ? "tutte" : l.length === 1 ? l[0] : JSON.stringify(l); }
+  function scegliLega(v) {
+    if (v === "tutte") { stato.pLega = "tutte"; return; }
+    if (v === "__piu") return;
+    var l = legheScelte();
+    if (l.indexOf(v) < 0) l.push(v);
+    scriviLeghe(l);
+  }
+  // v31.8 (richiesta dell'utente): la quota di Pinnacle di un esito qualsiasi (es. Over 2,5 al massimo 1,90),
+  // anche se si gioca un altro mercato
+  function quoteCriteri() {
+    try { var v = JSON.parse(stato.pQuote || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function etichettaQuota(c) {
+    var mk = nomiMercati[c.k] || c.k;
+    return "Quota " + (/^(1|X|2|1X|12|X2)$/.test(c.nome) ? mk + ": " + c.nome : c.nome + (c.k.indexOf("pt_") === 0 ? " 1° tempo" : "")) +
+      (c.op === "max" ? " fino a " : " da ") + quota(c.val);
+  }
+  function quotePassano(m, criteri) {
+    for (var i = 0; i < criteri.length; i++) {
+      var c = criteri[i], q = null;
+      (m.mercati || []).forEach(function (mk) {
+        if (mk.k === c.k) mk.esiti.forEach(function (e) { if (e[0] === c.nome) q = quotaEsito(e); });
+      });
+      if (!q || (c.op === "max" ? q > c.val + 1e-9 : q < c.val - 1e-9)) return false;
+    }
+    return true;
+  }
+  function quotePannello(partite) {
+    var visti = {}, ordine = [];
+    partite.forEach(function (m) {
+      (m.mercati || []).forEach(function (mk) {
+        if (!visti[mk.k]) { visti[mk.k] = { nome: mk.nome, esiti: [] }; ordine.push(mk.k); }
+        mk.esiti.forEach(function (e) { if (visti[mk.k].esiti.indexOf(e[0]) < 0) visti[mk.k].esiti.push(e[0]); });
+      });
+    });
+    ordine.sort(function (a, b) { return (a.indexOf("pt_") === 0) - (b.indexOf("pt_") === 0) || (a.indexOf("ou_") >= 0) - (b.indexOf("ou_") >= 0) || linea(a) - linea(b); });
+    var nv = stato.qNuovo;
+    var opz = ordine.map(function (k) {
+      return '<optgroup label="' + esc(visti[k].nome) + '">' + visti[k].esiti.map(function (n) {
+        var v = k + "|" + n;
+        return '<option value="' + esc(v) + '"' + (nv.sel === v ? " selected" : "") + ">" + esc(n) +
+          (k.indexOf("pt_") === 0 ? " 1° tempo" : "") + "</option>";
+      }).join("") + "</optgroup>";
+    }).join("");
+    var criteri = quoteCriteri();
+    var h = '<div class="pal-barre-titolo">Quota di un esito</div>';
+    h += criteri.length ? '<div class="sto-criteri">' + criteri.map(function (c, i) {
+      return '<div class="sto-criterio"><button data-pquotatogli="' + i + '" aria-label="Togli il criterio">×</button><span>' +
+        esc(etichettaQuota(c)) + "</span></div>";
+    }).join("") + "</div>" : "";
+    h += '<div class="tendine sto-nuovo">' +
+      '<label class="tendina"><span>Esito</span><select data-pqnuovo="sel">' + opz + "</select></label>" +
+      '<label class="tendina"><span>Condizione</span><select data-pqnuovo="op"><option value="max"' + (nv.op === "max" ? " selected" : "") +
+      '>Al massimo</option><option value="min"' + (nv.op === "min" ? " selected" : "") + ">Almeno</option></select></label>" +
+      '<label class="tendina"><span>Quota</span><input type="text" inputmode="decimal" data-pqval="1" value="' +
+      esc(String(nv.val).replace(".", ",")) + '"></label></div>' +
+      '<button class="chip leggero sto-aggiungi" data-pquotaaggiungi="1">+ Aggiungi criterio</button>' +
+      '<p class="pal-spiega">Quota di Pinnacle di quell\'esito, anche se giochi un altro mercato. Esempio: Over 2,5 al massimo 1,90 ' +
+      "e, come mercato, Over 0,5 1° tempo.</p>";
+    return h;
+  }
   var FILTRI_PRONTI = [
     { id: "favorita", nome: "Favorita netta", f: { pMercato: "1x2", pPmin: 65, pOrdine: "prob" } },
     { id: "pioggia", nome: "Pioggia di gol", f: { pMercato: "k:ou_2.5", pEsito: "Over", pPmin: 60, pOrdine: "prob" } },
@@ -2406,13 +2490,14 @@
         '<div class="tendine">' +
         tendina("pMercato", "Mercato", opMerc) + tendina("pEsito", "Esito", opEsiti) +
         tendina("pOra", "Orario", P_ORE) + tendina("pOrdine", "Ordine", P_ORDINI) +
-        tendina("pLega", "Campionato", opLeghe, true) + "</div>" +
+        tendina("pLega", "Campionati (se ne possono scegliere più, uno alla volta)", opLeghe, true) + "</div>" +
         '<div class="pal-barre"><div class="pal-barre-titolo">Quota</div>' + barra("pQmin", 0, Q_ULTIMO - 1, "Minima") +
         barra("pQmax", 1, Q_ULTIMO, "Massima") +
         '<div class="pal-barre-titolo">Probabilità</div>' + barra("pPmin", 0, 95, "Minima") + barra("pPmax", 5, 100, "Massima") +
         "</div>" + '<p class="pal-spiega">Restano le partite con almeno un esito che rispetta tutti i filtri insieme; sotto ogni ' +
         "partita gli esiti che passano. Per la doppia chance conta la quota giusta.</p>" +
-        '<div class="pal-barre" data-agg="sto">' + stoPannello() + "</div></div>" +
+        '<div class="pal-barre" data-agg="sto">' + stoPannello() + "</div>" +
+        '<div class="pal-barre" data-agg="quote">' + (stato.pQuoteHtml || "") + "</div></div>" +
         '<div class="pal-azioni"><button class="chip leggero" data-psalva="1">Salva filtro</button>' +
         '<button class="chip leggero" data-pazzera="1">Azzera</button>' +
         '<button class="chip attivo" data-ppannello="1">Fatto</button></div></div>';
@@ -2583,7 +2668,8 @@
     var conteggio = {};
     delGiorno.forEach(function (m) { conteggio[m.campionato] = (conteggio[m.campionato] || 0) + 1; });
     var leghe = Object.keys(conteggio).sort(function (a, b) { return conteggio[b] - conteggio[a] || (a < b ? -1 : 1); });
-    if (stato.pLega !== "tutte" && !conteggio[stato.pLega]) stato.pLega = "tutte";
+    if (legheScelte().length === 1 && !conteggio[stato.pLega]) stato.pLega = "tutte";
+    var scelteL = legheScelte(), criteriQ = quoteCriteri();
     function etichetta(c) {
       var n = nomeLega(c), b = bandiera(n.paese);
       return b ? b + " " + n.nome : (n.paese ? n.nome + " · " + n.paese : n.nome);
@@ -2592,7 +2678,8 @@
     // v30.2: i criteri sullo storico (storico.json si scarica la prima volta che servono)
     var criteri = stoCriteri(), senzaSto = 0;
     if (criteri.length && !stato.sto) caricaStorico();
-    var filtrate = delGiorno.filter(function (m) { return stato.pLega === "tutte" || m.campionato === stato.pLega; })
+    var filtrate = delGiorno.filter(function (m) { return !scelteL.length || scelteL.indexOf(m.campionato) >= 0; })
+      .filter(function (m) { return !criteriQ.length || quotePassano(m, criteriQ); })
       .filter(function (m) { return stato.pOra === "tutte" || fasciaOra(data(m.inizio)) === stato.pOra; })
       .map(function (m) { return { m: m, scelti: filtro ? esitiScelti(m) : [] }; })
       .filter(function (x) { return !filtro || x.scelti.length; })
@@ -2637,7 +2724,7 @@
     paesi.sort(function (a, b) {
       return (a === "Altri") - (b === "Altri") || perPaese[b].n - perPaese[a].n || (a < b ? -1 : 1);
     });
-    var opLeghe = [["tutte", "Tutti i campionati"]].concat(paesi.map(function (p) {
+    var opLeghe = [["tutte", "Tutti i campionati"]].concat(scelteL.length > 1 ? [["__piu", scelteL.length + " campionati scelti"]] : [], paesi.map(function (p) {
       var b = bandiera(p);
       return { gruppo: (b ? b + " " : "") + p.replace(/-/g, " "), voci: perPaese[p].voci.map(function (v) {
         return [v[0], (b ? b + " " : "") + v[1]];
@@ -2647,6 +2734,7 @@
     var opMerc = opMercati(tutte);
     if (stato.pMercato !== "tutti" && JSON.stringify(opMerc).indexOf('"' + stato.pMercato + '"') < 0) stato.pMercato = "tutti";
     if (esitiDelMercato().indexOf(stato.pEsito) < 0) stato.pEsito = "tutti";
+    stato.pQuoteHtml = quotePannello(tutte);
     var barraHtml = barraPalinsesto(giorni, opLeghe, cerca, opMerc);
     html += '<div class="corpo">';
     if (criteri.length && !stato.sto) {
@@ -2789,10 +2877,11 @@
       ["p05", "Over 0,5 1° tempo"], ["p15", "Over 1,5 1° tempo"], ["q05", "Under 0,5 1° tempo"], ["q15", "Under 1,5 1° tempo"],
       ["gol", "Gol (segnano tutte e due)"], ["segna", "Ha segnato"],
       ["cs", "Non ha subito gol"], ["v", "Vinte"], ["x", "Pari"], ["p", "Perse"]] },
-    { gruppo: "Media a partita", voci: [["mf", "Gol fatti"], ["ms", "Gol subiti"], ["mt", "Gol totali"], ["m1t", "Gol nel 1° tempo"]] }
+    { gruppo: "Media a partita", voci: [["mf", "Gol fatti"], ["ms", "Gol subiti"], ["mt", "Gol totali"], ["m1t", "Gol nel 1° tempo"],
+      ["mf1t", "Gol fatti nel 1° tempo"], ["ms1t", "Gol subiti nel 1° tempo"]] }
   ];
-  var STO_MEDIE = { mf: 1, ms: 1, mt: 1, m1t: 1 };
-  var STO_PRIMO_TEMPO = { p05: 1, p15: 1, q05: 1, q15: 1, m1t: 1 };
+  var STO_MEDIE = { mf: 1, ms: 1, mt: 1, m1t: 1, mf1t: 1, ms1t: 1 };   // v31.8: fatti e subiti nel 1° tempo
+  var STO_PRIMO_TEMPO = { p05: 1, p15: 1, q05: 1, q15: 1, m1t: 1, mf1t: 1, ms1t: 1 };
   function stoCriteri() {
     try { var v = JSON.parse(stato.pSto || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
   }
@@ -2834,6 +2923,8 @@
       case "ms": return media(function (r) { return r[1]; });
       case "mt": return media(function (r) { return r[0] + r[1]; });
       case "m1t": return media(function (r) { return r[2] + r[3]; });
+      case "mf1t": return media(function (r) { return r[2]; });
+      case "ms1t": return media(function (r) { return r[3]; });
     }
     return null;
   }
@@ -3801,10 +3892,13 @@
       ridisegnaFermo();
       return;
     }
+    if (el && el.getAttribute && el.getAttribute("data-pqnuovo")) { stato.qNuovo[el.getAttribute("data-pqnuovo")] = el.value; return; }
+    if (el && el.getAttribute && el.getAttribute("data-pqval")) { stato.qNuovo.val = Number(String(el.value).replace(",", ".")) || 0; return; }
     if (el && el.getAttribute && el.getAttribute("data-pstoval")) { stato.stoNuovo.val = Number(String(el.value).replace(",", ".")) || 0; return; }
     if (!el || !el.getAttribute || !el.getAttribute("data-psel")) return;
     var campo = el.getAttribute("data-psel");
     if (["pGiorno", "pLega", "pOra", "pMercato", "pEsito", "pOrdine"].indexOf(campo) < 0) return;
+    if (campo === "pLega") { scegliLega(el.value); aggiornaPalinsesto(); return; }
     stato[campo] = el.value;
     aggiornaPalinsesto();
   });
@@ -3839,7 +3933,7 @@
     else if (el.hasAttribute("data-pordine")) { stato.pOrdine = el.getAttribute("data-pordine"); disegna(); }
     else if (el.hasAttribute("data-pazzera")) {
       stato.pGiorno = "tutti"; stato.pLega = "tutte"; stato.pMercato = "tutti"; stato.pEsito = "tutti"; stato.pOra = "tutte"; stato.pCerca = "";
-      stato.pOrdine = "ora"; stato.pQmin = 0; stato.pQmax = Q_ULTIMO; stato.pPmin = 0; stato.pPmax = 100; stato.pSto = "[]";
+      stato.pOrdine = "ora"; stato.pQmin = 0; stato.pQmax = Q_ULTIMO; stato.pPmin = 0; stato.pPmax = 100; stato.pSto = "[]"; stato.pQuote = "[]";
       disegna();
     }
     else if (el.hasAttribute("data-oggischeda")) { stato.oggiScheda = el.getAttribute("data-oggischeda"); ridisegnaFermo(); }
@@ -3865,6 +3959,18 @@
       stato.pSto = JSON.stringify(lista);
       aggiornaPalinsesto();
     }
+    else if (el.hasAttribute("data-pquotaaggiungi")) {   // v31.8
+      var qi = schermo.querySelector("[data-pqval]"), qn = stato.qNuovo;
+      if (qi) qn.val = Number(String(qi.value).replace(",", ".")) || 0;
+      var qs = schermo.querySelector('[data-pqnuovo="sel"]');
+      if (qs) qn.sel = qs.value;
+      if (!(qn.val > 1)) { avviso("Scrivi una quota, per esempio 1,90."); return; }
+      var parti = String(qn.sel).split("|"), lq = quoteCriteri();
+      lq.push({ k: parti[0], nome: parti.slice(1).join("|"), op: qn.op, val: Math.round(qn.val * 100) / 100 });
+      stato.pQuote = JSON.stringify(lq);
+      aggiornaPalinsesto();
+    }
+    else if (el.hasAttribute("data-pquotatogli")) { togliFiltro("q:" + el.getAttribute("data-pquotatogli")); aggiornaPalinsesto(); }
     else if (el.hasAttribute("data-pstotogli")) { togliFiltro("sto:" + el.getAttribute("data-pstotogli")); aggiornaPalinsesto(); }
     else if (el.hasAttribute("data-pelimina")) {
       var idf = el.getAttribute("data-pelimina"), sf = trovaFiltro(idf);
