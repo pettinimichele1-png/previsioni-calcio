@@ -663,6 +663,10 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 .sto-criterio button { border: 0; background: none; color: var(--testo3); font-size: 18px; line-height: 1; padding: 0 2px; cursor: pointer; }
 .sto-nuovo input[type=number] { width: 100%; box-sizing: border-box; }
 .sto-aggiungi { margin: 8px 0 4px; }
+/* v32.9: toccando un criterio si corregge */
+.sto-criterio button.sto-testo { flex: 1; text-align: left; font-size: 13px; color: var(--testo); padding: 0; }
+.sto-criterio.in-modifica { outline: 2px solid var(--turchese); }
+.sto-bottoni { display: flex; gap: 8px; }
 .pal-esito.sto-val { color: var(--turchese); }
 .sto-nuovo .tendina { grid-column: span 2; }
 .sto-nuovo .tendina:nth-child(-n+2) { grid-column: span 3; }

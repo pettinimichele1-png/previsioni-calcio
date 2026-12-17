@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "32.8";
+  var VERSIONE_APP = "32.9";
 
   var stato = {
     dati: null,
@@ -50,7 +50,8 @@
     pEsito: "tutti",           // palinsesto (v28.7): esito scelto (1, X, Over, Gol...); pMercato può essere anche "k:ou_1.5"
     pSto: "[]",                // palinsesto (v30.2): criteri sullo storico, come testo JSON (così si confrontano e si salvano)
     pQuote: "[]",              // palinsesto (v31.8): quote di un mercato qualsiasi ({k, nome, op, val}), come testo JSON
-    qNuovo: { sel: "ou_2.5|Over 2,5", op: "max", val: 1.9 },   // v31.8: il criterio sulla quota che si sta preparando
+    qNuovo: { sel: "ou_2.5|Over 2,5", op: "max", val: 1.9 },
+    stoModifica: null, qModifica: null, pCaricato: null,   // v32.9: criterio che si sta correggendo, filtro salvato caricato   // v31.8: il criterio sulla quota che si sta preparando
     stoNuovo: { chi: "cc", cosa: "o15", op: "min", val: 8, n: 10 },   // v30.2: il criterio che si sta preparando
     tog: {},                   // v28.4: sezioni aperte (pagina della partita, registri)
     andLinea: {},              // v28.4: linea di Under/Over scelta per il grafico
@@ -2185,11 +2186,13 @@
       var qq = quoteCriteri();
       qq.splice(Number(k.slice(2)), 1);
       stato.pQuote = JSON.stringify(qq);
+      stato.qModifica = null;
     }
     else if (k.indexOf("sto:") === 0) {
       var cr = stoCriteri();
       cr.splice(Number(k.slice(4)), 1);
       stato.pSto = JSON.stringify(cr);
+      stato.stoModifica = null;
     }
   }
   var nomiMercati = {};   // "ou_1.5" -> "Under/Over 1,5", dai dati del palinsesto
@@ -2273,18 +2276,26 @@
     });
     ordine.sort(function (a, b) { return (a.indexOf("pt_") === 0) - (b.indexOf("pt_") === 0) || (a.indexOf("ou_") >= 0) - (b.indexOf("ou_") >= 0) || linea(a) - linea(b); });
     var nv = stato.qNuovo;
+    var trovato = false;
     var opz = ordine.map(function (k) {
       return '<optgroup label="' + esc(visti[k].nome) + '">' + visti[k].esiti.map(function (n) {
         var v = k + "|" + n;
+        if (nv.sel === v) trovato = true;
         return '<option value="' + esc(v) + '"' + (nv.sel === v ? " selected" : "") + ">" + esc(n) +
           (k.indexOf("pt_") === 0 ? " 1° tempo" : "") + "</option>";
       }).join("") + "</optgroup>";
     }).join("");
+    if (!trovato) {   // v32.9: l'esito del criterio che si corregge, anche se oggi non c'è nel palinsesto
+      var pz = String(nv.sel).split("|");
+      opz = '<option value="' + esc(nv.sel) + '" selected>' + esc(pz.slice(1).join("|")) + (pz[0].indexOf("pt_") === 0 ? " 1° tempo" : "") +
+        "</option>" + opz;
+    }
     var criteri = quoteCriteri();
     var h = '<div class="pal-barre-titolo">Quota di un esito</div>';
     h += criteri.length ? '<div class="sto-criteri">' + criteri.map(function (c, i) {
-      return '<div class="sto-criterio"><button data-pquotatogli="' + i + '" aria-label="Togli il criterio">×</button><span>' +
-        esc(etichettaQuota(c)) + "</span></div>";
+      return '<div class="sto-criterio' + (stato.qModifica === i ? " in-modifica" : "") + '"><button data-pquotatogli="' + i +
+        '" aria-label="Togli il criterio">×</button><button class="sto-testo" data-pquotamodifica="' + i + '">' +
+        esc(etichettaQuota(c)) + "</button></div>";
     }).join("") + "</div>" : "";
     h += '<div class="tendine sto-nuovo">' +
       '<label class="tendina"><span>Esito</span><select data-pqnuovo="sel">' + opz + "</select></label>" +
@@ -2292,10 +2303,17 @@
       '>Al massimo</option><option value="min"' + (nv.op === "min" ? " selected" : "") + ">Almeno</option></select></label>" +
       '<label class="tendina"><span>Quota</span><input type="text" inputmode="decimal" data-pqval="1" value="' +
       esc(String(nv.val).replace(".", ",")) + '"></label></div>' +
-      '<button class="chip leggero sto-aggiungi" data-pquotaaggiungi="1">+ Aggiungi criterio</button>' +
+      bottoniCriterio("pquota", stato.qModifica) +
       '<p class="pal-spiega">Quota di Pinnacle di quell\'esito, anche se giochi un altro mercato. Esempio: Over 2,5 al massimo 1,90 ' +
       "e, come mercato, Over 0,5 1° tempo.</p>";
     return h;
+  }
+  // v32.9 (richiesta dell'utente): toccando un criterio si corregge al suo posto
+  function bottoniCriterio(pre, modifica) {
+    if (modifica == null) return '<button class="chip leggero sto-aggiungi" data-' + pre + 'aggiungi="1">+ Aggiungi criterio</button>' +
+      '<p class="pal-spiega">Tocca un criterio per correggerlo.</p>';
+    return '<div class="sto-bottoni"><button class="chip attivo sto-aggiungi" data-' + pre + 'aggiungi="1">Salva modifica</button>' +
+      '<button class="chip leggero sto-aggiungi" data-' + pre + 'annulla="1">Annulla</button></div>';
   }
   // v32.1 (scelta dell'utente): al posto dei 7 filtri pronti di prima, i tre provati sull'archivio per i gol in ritardo
   function sto(chi, cosa, val, n) { return { chi: chi, cosa: cosa, op: "min", val: val, n: n }; }
@@ -2340,11 +2358,25 @@
   function salvaFiltro() {
     var proposta = filtriAccesi().map(function (a) { return a[1]; }).join(", ");
     if (!proposta) { avviso("Prima scegli almeno un filtro (mercato, quota, probabilità...)."); return; }
-    var nome = window.prompt("Nome del filtro", proposta.slice(0, 40));
+    var v = filtriSalvati(), vecchio = -1;
+    v.forEach(function (x, i) { if (x.id === stato.pCaricato) vecchio = i; });
+    // v32.9: se è caricato un filtro salvato, si può aggiornare quello (stesso posto, stessa campanella)
+    if (vecchio >= 0 && !window.confirm("Aggiornare il filtro «" + v[vecchio].nome + "» con questi criteri?\n\nOK: aggiorna il filtro.\n" +
+      "Annulla: salvalo come filtro nuovo.")) vecchio = -1;
+    var nome = window.prompt("Nome del filtro", vecchio >= 0 ? v[vecchio].nome : proposta.slice(0, 40));
     if (!nome || !nome.trim()) return;
-    var v = filtriSalvati();
-    v.push({ id: "s" + Date.now(), nome: nome.trim().slice(0, 40), f: filtroCorrente() });
+    if (vecchio >= 0) {
+      v[vecchio].nome = nome.trim().slice(0, 40);
+      v[vecchio].f = filtroCorrente();
+      scriviFiltriSalvati(v);
+      if (v[vecchio].avvisa) sincronizzaAvvisi(true);
+      avviso("Filtro aggiornato" + (v[vecchio].avvisa ? ": anche gli avvisi usano i criteri nuovi." : "."));
+      return;
+    }
+    var nuovo = { id: "s" + Date.now(), nome: nome.trim().slice(0, 40), f: filtroCorrente() };
+    v.push(nuovo);
     scriviFiltriSalvati(v);
+    stato.pCaricato = nuovo.id;
     avviso("Filtro salvato: lo trovi fra i filtri pronti.");
   }
   // v29.0 (sul modello di OddAlerts): avvisi. I filtri salvati con la campanella e le quote da raggiungere vanno al
@@ -2971,8 +3003,9 @@
     }
     var h = '<div class="pal-barre-titolo">Criteri sullo storico</div>';
     h += criteri.length ? '<div class="sto-criteri">' + criteri.map(function (c, i) {
-      return '<div class="sto-criterio"><button data-pstotogli="' + i + '" aria-label="Togli il criterio">×</button><span>' +
-        esc(stoEtichetta(c)) + "</span></div>";
+      return '<div class="sto-criterio' + (stato.stoModifica === i ? " in-modifica" : "") + '"><button data-pstotogli="' + i +
+        '" aria-label="Togli il criterio">×</button><button class="sto-testo" data-pstomodifica="' + i + '">' +
+        esc(stoEtichetta(c)) + "</button></div>";
     }).join("") + "</div>" : '<p class="pal-spiega">Nessun criterio. Esempio: casa in casa, Over 1,5 almeno 8 su 10.</p>';
     h += '<div class="tendine sto-nuovo">' +
       '<label class="tendina"><span>Chi</span>' + sel("chi", STO_CHI) + "</label>" +
@@ -2981,7 +3014,7 @@
       '<label class="tendina"><span>' + (media ? "Gol a partita" : "Partite") + '</span><input type="number" inputmode="decimal" data-pstoval="1" min="0" max="' +
       (media ? 10 : nv.n) + '" step="' + (media ? "0.1" : "1") + '" value="' + nv.val + '"></label>' +
       '<label class="tendina"><span>Su quante</span>' + sel("n", [["5", "Ultime 5"], ["8", "Ultime 8"], ["10", "Ultime 10"]]) + "</label>" +
-      "</div>" + '<button class="chip leggero sto-aggiungi" data-pstoaggiungi="1">+ Aggiungi criterio</button>' +
+      "</div>" + bottoniCriterio("psto", stato.stoModifica) +
       '<p class="pal-spiega">Restano le partite che rispettano tutti i criteri. Le partite senza storico (di solito quelle oltre ' +
       "domani) non compaiono. Casa in casa e ospite fuori contano tutte le competizioni. I minuti dei gol non ci sono nell'archivio.</p>";
     return h;
@@ -3949,12 +3982,18 @@
     else if (el.hasAttribute("data-pazzera")) {
       stato.pGiorno = "tutti"; stato.pLega = "tutte"; stato.pMercato = "tutti"; stato.pEsito = "tutti"; stato.pOra = "tutte"; stato.pCerca = "";
       stato.pOrdine = "ora"; stato.pQmin = 0; stato.pQmax = Q_ULTIMO; stato.pPmin = 0; stato.pPmax = 100; stato.pSto = "[]"; stato.pQuote = "[]";
+      stato.stoModifica = null; stato.qModifica = null; stato.pCaricato = null;
       disegna();
     }
     else if (el.hasAttribute("data-oggischeda")) { stato.oggiScheda = el.getAttribute("data-oggischeda"); ridisegnaFermo(); }
     else if (el.hasAttribute("data-ppreset")) {
       var fp = trovaFiltro(el.getAttribute("data-ppreset"));
-      if (fp) { applicaFiltro(fp.f); aggiornaPalinsesto(); }
+      if (fp) {
+        applicaFiltro(fp.f);
+        stato.stoModifica = null; stato.qModifica = null;
+        stato.pCaricato = fp.id.charAt(0) === "s" ? fp.id : null;   // v32.9: solo i filtri salvati si aggiornano
+        aggiornaPalinsesto();
+      }
     }
     else if (el.hasAttribute("data-pavvisa")) { cambiaAvvisoFiltro(el.getAttribute("data-pavvisa")); }
     else if (el.hasAttribute("data-qnuovo")) { nuovoAvvisoQuota(el.getAttribute("data-qnuovo"), el); }
@@ -3969,8 +4008,10 @@
       var inp = schermo.querySelector("[data-pstoval]"), nc = stato.stoNuovo;
       if (inp) nc.val = Number(String(inp.value).replace(",", ".")) || 0;
       if (!STO_MEDIE[nc.cosa]) nc.val = Math.max(0, Math.min(nc.n, Math.round(nc.val)));
-      var lista = stoCriteri();
-      lista.push({ chi: nc.chi, cosa: nc.cosa, op: nc.op, val: nc.val, n: nc.n });
+      var lista = stoCriteri(), nuovoSto = { chi: nc.chi, cosa: nc.cosa, op: nc.op, val: nc.val, n: nc.n };
+      if (stato.stoModifica != null && lista[stato.stoModifica]) lista[stato.stoModifica] = nuovoSto;   // v32.9
+      else lista.push(nuovoSto);
+      stato.stoModifica = null;
       stato.pSto = JSON.stringify(lista);
       aggiornaPalinsesto();
     }
@@ -3981,10 +4022,31 @@
       if (qs) qn.sel = qs.value;
       if (!(qn.val > 1)) { avviso("Scrivi una quota, per esempio 1,90."); return; }
       var parti = String(qn.sel).split("|"), lq = quoteCriteri();
-      lq.push({ k: parti[0], nome: parti.slice(1).join("|"), op: qn.op, val: Math.round(qn.val * 100) / 100 });
+      var nuovoQ = { k: parti[0], nome: parti.slice(1).join("|"), op: qn.op, val: Math.round(qn.val * 100) / 100 };
+      if (stato.qModifica != null && lq[stato.qModifica]) lq[stato.qModifica] = nuovoQ;   // v32.9
+      else lq.push(nuovoQ);
+      stato.qModifica = null;
       stato.pQuote = JSON.stringify(lq);
       aggiornaPalinsesto();
     }
+    else if (el.hasAttribute("data-pstomodifica")) {   // v32.9: il criterio torna nelle caselle per correggerlo
+      var ic = Number(el.getAttribute("data-pstomodifica")), cm = stoCriteri()[ic];
+      if (cm) {
+        stato.stoNuovo = { chi: cm.chi, cosa: cm.cosa, op: cm.op, val: cm.val, n: Number(cm.n) };
+        stato.stoModifica = ic;
+        aggiornaPalinsesto();
+      }
+    }
+    else if (el.hasAttribute("data-pquotamodifica")) {
+      var iq = Number(el.getAttribute("data-pquotamodifica")), qm = quoteCriteri()[iq];
+      if (qm) {
+        stato.qNuovo = { sel: qm.k + "|" + qm.nome, op: qm.op, val: qm.val };
+        stato.qModifica = iq;
+        aggiornaPalinsesto();
+      }
+    }
+    else if (el.hasAttribute("data-pstoannulla")) { stato.stoModifica = null; aggiornaPalinsesto(); }
+    else if (el.hasAttribute("data-pquotaannulla")) { stato.qModifica = null; aggiornaPalinsesto(); }
     else if (el.hasAttribute("data-pquotatogli")) { togliFiltro("q:" + el.getAttribute("data-pquotatogli")); aggiornaPalinsesto(); }
     else if (el.hasAttribute("data-pstotogli")) { togliFiltro("sto:" + el.getAttribute("data-pstotogli")); aggiornaPalinsesto(); }
     else if (el.hasAttribute("data-pelimina")) {
