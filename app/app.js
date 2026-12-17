@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "32.7";
+  var VERSIONE_APP = "32.8";
 
   var stato = {
     dati: null,
@@ -2880,6 +2880,8 @@
     { gruppo: "Quante partite", voci: [["o05", "Over 0,5"], ["o15", "Over 1,5"], ["o25", "Over 2,5"], ["o35", "Over 3,5"],
       ["u05", "Under 0,5"], ["u15", "Under 1,5"], ["u25", "Under 2,5"], ["u35", "Under 3,5"],
       ["p05", "Over 0,5 1° tempo"], ["p15", "Over 1,5 1° tempo"], ["q05", "Under 0,5 1° tempo"], ["q15", "Under 1,5 1° tempo"],
+      ["o05_2t", "Over 0,5 2° tempo"], ["o15_2t", "Over 1,5 2° tempo"], ["u05_2t", "Under 0,5 2° tempo"],
+      ["u15_2t", "Under 1,5 2° tempo"],   // v32.8: conteggi del 2° tempo (finale meno 1° tempo)
       ["gol", "Gol (segnano tutte e due)"], ["segna", "Ha segnato"],
       ["cs", "Non ha subito gol"], ["v", "Vinte"], ["x", "Pari"], ["p", "Perse"]] },
     { gruppo: "Media a partita", voci: [["mf", "Gol fatti"], ["ms", "Gol subiti"], ["mt", "Gol totali"], ["m1t", "Gol nel 1° tempo"],
@@ -2887,7 +2889,7 @@
       ["m2t", "Gol nel 2° tempo"], ["mf2t", "Gol fatti nel 2° tempo"], ["ms2t", "Gol subiti nel 2° tempo"]] }
   ];
   var STO_MEDIE = { mf: 1, ms: 1, mt: 1, m1t: 1, mf1t: 1, ms1t: 1, m2t: 1, mf2t: 1, ms2t: 1 };   // v31.8-31.9: 1° e 2° tempo
-  var STO_PRIMO_TEMPO = { p05: 1, p15: 1, q05: 1, q15: 1, m1t: 1, mf1t: 1, ms1t: 1, m2t: 1, mf2t: 1, ms2t: 1 };
+  var STO_PRIMO_TEMPO = { p05: 1, p15: 1, q05: 1, q15: 1, o05_2t: 1, o15_2t: 1, u05_2t: 1, u15_2t: 1, m1t: 1, mf1t: 1, ms1t: 1, m2t: 1, mf2t: 1, ms2t: 1 };
   function stoCriteri() {
     try { var v = JSON.parse(stato.pSto || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
   }
@@ -2919,6 +2921,10 @@
       case "q15": return conta(function (r) { return r[2] + r[3] < 2; });
       case "p05": return conta(function (r) { return r[2] + r[3] >= 1; });
       case "p15": return conta(function (r) { return r[2] + r[3] >= 2; });
+      case "o05_2t": return conta(function (r) { return r[0] + r[1] - r[2] - r[3] >= 1; });
+      case "o15_2t": return conta(function (r) { return r[0] + r[1] - r[2] - r[3] >= 2; });
+      case "u05_2t": return conta(function (r) { return r[0] + r[1] - r[2] - r[3] < 1; });
+      case "u15_2t": return conta(function (r) { return r[0] + r[1] - r[2] - r[3] < 2; });
       case "gol": return conta(function (r) { return r[0] > 0 && r[1] > 0; });
       case "segna": return conta(function (r) { return r[0] > 0; });
       case "cs": return conta(function (r) { return r[1] === 0; });
