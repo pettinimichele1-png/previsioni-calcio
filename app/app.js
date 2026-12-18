@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "33.1";
+  var VERSIONE_APP = "33.2";
 
   var stato = {
     dati: null,
@@ -2335,7 +2335,13 @@
                             sto("ct", "mt", 3.4, 10), sto("ot", "mt", 4, 10)]) },
       nota: "Gol dal 76' alla fine: 60% (quota giusta 1,66).\nAl 75' gioca «almeno un altro gol» solo con la quota almeno:\n" +
         "• avanti di 2 o più: 1,60\n• pari con gol (1-1, 2-2…): 1,65\n• avanti di 1: 1,75\n" +
-        "• 0-0: 2,25 (esce solo il 47%: di solito meglio saltare)\nSotto queste quote in media si perde." }
+        "• 0-0: 2,25 (esce solo il 47%: di solito meglio saltare)\nSotto queste quote in media si perde." },
+    // v33.2 (scelta dell'utente): gol fra il 31' e la fine del 1° tempo; analisi del 18/12/2026 sull'archivio (2026 53,0% su 2.064,
+    // 2025 54,0% su 1.163, base 39%); quote minime prudenti, dall'anno peggiore
+    { id: "gol30", nome: "gol 30'", f: { pSto: JSON.stringify([sto("ct", "mt", 4.1, 10), sto("ot", "mt", 4, 10)]) },
+      nota: "Gol fra il 31' e la fine del 1° tempo: 53% (quota giusta 1,89).\nAl 30' gioca «almeno un altro gol nel 1° tempo» solo con la quota almeno:\n" +
+        "• avanti di 2 o più: 1,78\n• avanti di 1: 1,82\n• pari con gol (1-1, 2-2…): 1,90\n" +
+        "• 0-0: 2,15 (esce solo il 47%: di solito meglio saltare)\nAl 35' si scende di circa 10 punti. Sotto queste quote in media si perde." }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
