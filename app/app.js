@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "33.9";
+  var VERSIONE_APP = "34.0";
 
   var stato = {
     dati: null,
@@ -2332,27 +2332,16 @@
       pSto: JSON.stringify([sto("ct", "m2t", 1.5, 8), sto("ot", "m2t", 1.5, 8), sto("ct", "o05", 8, 8), sto("ot", "o05", 8, 8),
                             sto("ct", "mt", 3.4, 10), sto("ot", "mt", 4, 10), sto("cl", "mt", 3.2, 10),   // v33.8: campionato
                             sto("cl", "g76", 57, 10)]) },   // v33.9: campionato con tanti gol dopo il 75'
-      nota: "Gol dal 76' alla fine: 60% (quota giusta 1,66).\nAl 75' gioca «almeno un altro gol» solo con la quota almeno:\n" +
-        "• avanti di 2 o più: 1,60\n• pari con gol (1-1, 2-2…): 1,65\n• avanti di 1: 1,75\n" +
-        "• 0-0: 2,25 (esce solo il 47%: di solito meglio saltare)\nSotto queste quote in media si perde.\n" +
-        "Dalla v33.8 anche campionato con almeno 3,2 gol a partita: +1 punto (61-62% nel 2025 e nel 2026), circa 1 partita su 6 in meno.\n" +
-        "Dalla v33.9 anche campionato con gol dopo il 75' almeno nel 57% delle partite: altri +2 punti (63% nel 2025 e nel 2026), circa 1 partita su 3 in meno.\nDalla v33.6 anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): sulle partite dei campionati maggiori +5-9 punti; i numeri qui sopra sono quelli senza, più prudenti." },
+      nota: "Al 75': almeno un altro gol (esce 6 volte su 10).\nQuota minima: avanti di 2+ → 1,60 · pari con gol → 1,65 · avanti di 1 → 1,75 · 0-0 → meglio saltare" },
     // v33.2 (scelta dell'utente): gol fra il 31' e la fine del 1° tempo; analisi del 18/12/2026 sull'archivio (2026 53,0% su 2.064,
     // 2025 54,0% su 1.163, base 39%); quote minime prudenti, dall'anno peggiore
     { id: "gol30", nome: "gol 30'", f: { pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("ct", "mt", 4.1, 10), sto("ot", "mt", 4, 10), sto("cl", "p1t", 81, 10)]) },   // v33.9: campionato
-      nota: "Gol fra il 31' e la fine del 1° tempo: 53% (quota giusta 1,89).\nAl 30' gioca «almeno un altro gol nel 1° tempo» solo con la quota almeno:\n" +
-        "• avanti di 2 o più: 1,78\n• avanti di 1: 1,82\n• pari con gol (1-1, 2-2…): 1,90\n" +
-        "• 0-0: 2,15 (esce solo il 47%: di solito meglio saltare)\nAl 35' si scende di circa 10 punti. Sotto queste quote in media si perde.\n" +
-        "Dalla v33.9 anche campionato con gol nel 1° tempo almeno nell'81% delle partite: 58% e 55% (2025 e 2026) contro 54% e 53%, circa 1 partita su 3 in meno.\nDalla v33.6 anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): sulle partite dei campionati maggiori +5-9 punti; i numeri qui sopra sono quelli senza, più prudenti." },
+      nota: "Al 30': almeno un altro gol nel 1° tempo (esce più di 1 volta su 2).\nQuota minima: avanti di 2+ → 1,78 · avanti di 1 → 1,82 · pari con gol → 1,90 · 0-0 → meglio saltare" },
     // v33.3 (scelta dell'utente): Over 0,5 1° tempo sullo 0-0; analisi del 18/12/2026 (0-0 al 10': 2026 74,8% su 2.740, 2025 76,2%,
     // base 62%); quote minime dall'anno peggiore. Le quote live dell'archivio (22/11-4/12) pagavano in media ~1,27: di rado sopra
     { id: "over05_1t", nome: "over 0,5 1T", f: { pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]), pSto: JSON.stringify([sto("ct", "mt", 3.8, 10), sto("ot", "mt", 3.8, 10), sto("cl", "mt", 3.2, 10)]) },   // v33.8: campionato
-      nota: "Over 0,5 1° tempo: 82% prima del via (quota giusta 1,22).\nSe è ancora 0-0, gioca solo con la quota almeno:\n" +
-        "• al 5': 1,26\n• all'8': 1,30\n• al 10': 1,34\n• al 12': 1,37\n• al 15': 1,43\n• al 20': 1,58\n" +
-        "Attenzione: nelle partite così il bookmaker dal vivo paga di solito circa 1,27 al 10', sotto il giusto. " +
-        "Gioca solo quando trovi la quota minima; sotto in media si perde.\n" +
-        "Dalla v33.8 anche campionato con almeno 3,2 gol a partita: sullo 0-0 al 10' +0,5-1,5 punti (77% e 76% nel 2025 e nel 2026).\nDalla v33.6 anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): sulle partite dei campionati maggiori +5-9 punti; i numeri qui sopra sono quelli senza, più prudenti." },
+      nota: "Sullo 0-0: Over 0,5 1° tempo (prima del via esce 8 volte su 10).\nQuota minima: 5' → 1,26 · 8' → 1,30 · 10' → 1,34 · 12' → 1,37 · 15' → 1,43 · 20' → 1,58\nDal vivo spesso pagano meno: gioca solo se la trovi." },
     // v33.5 (scelta dell'utente): pareggio finale dal vivo; analisi del 18/12/2026. Storico (233.000 partite): 0-0 al 75' 70-71%;
     // quota X di Pinnacle ≤3,20 (9.200 partite 2026 dei campionati maggiori): 0-0 al 75' 76/64%. Insieme non giudicabile (poche
     // partite): quote minime prudenti, dal semestre peggiore con la sola quota
@@ -2360,35 +2349,18 @@
       pQuote: JSON.stringify([qmax("1x2", "X", 3.2)]),
       pSto: JSON.stringify([stoMax("ct", "mt", 2, 10), stoMax("ot", "mt", 2, 10), stoMax("cl", "mt", 2.2, 10),   // v33.8: campionato
                             stoMax("cl", "g76", 33, 10)]) },   // v33.9: campionato con pochi gol dopo il 75'
-      nota: "X finale, da giocare dal vivo con la partita in parità (prima della partita esce solo il 30-35%: lì non conviene).\n" +
-        "Gioca X solo con la quota almeno:\n• 0-0 al 70': 1,76 · al 75': 1,56 · all'80': 1,36\n" +
-        "• pari con gol (1-1, 2-2…) al 70': 1,79 · al 75': 1,69 · all'80': 1,58\n" +
-        "Se una squadra è avanti di un gol, l'X esce meno di 1 volta su 5: non giocarlo.\n" +
-        "Dalla v33.8 anche campionato con al massimo 2,2 gol a partita: +2-3 punti dal vivo (0-0 al 75' 72-74%, pari con gol al 75' 66-70%), circa 1 partita su 3 in meno.\n" +
-        "Dalla v33.9 anche campionato con gol dopo il 75' al massimo nel 33% delle partite: pari al 75' → X 75% e 78% (2025 e 2026) contro 70% e 73%; restano circa 1 partita su 3.\n" +
-        "Filtro meno provato degli altri (la quota Pinnacle c'era solo per i campionati maggiori): tieni il conto di come va." },
+      nota: "Dal vivo, con la partita in parità: X finale.\nQuota minima sullo 0-0: 70' → 1,76 · 75' → 1,56 · 80' → 1,36\nQuota minima pari con gol: 70' → 1,79 · 75' → 1,69 · 80' → 1,58\nSe una squadra è avanti di un gol: non giocarlo." },
     // v33.9 (scelta dell'utente): due filtri nuovi dall'analisi del 18/12/2026 (archivio, 204.673 partite, scelto sul 2025 e
     // controllato sul 2026); quota di Pinnacle dalle quote tipo Pinnacle di football-data 2026 (campionati maggiori), da sola:
     // con il campionato non giudicabile (lì i campionati con così pochi o tanti gol quasi non ci sono). Quote minime dall'anno peggiore
     { id: "pochi_gol", nome: "pochi gol", f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Under 2,5", 1.8)]),
       pSto: JSON.stringify([stoMax("cl", "mt", 1.9, 10)]) },
-      nota: "Pochi gol: campionato con al massimo 1,9 gol a partita. Serve per due giocate.\n" +
-        "• NoGol prima della partita: 62-63% (quota giusta 1,61): gioca solo con la quota almeno 1,61.\n" +
-        "• Under dal vivo, «nessun altro gol» fino alla fine, solo con la quota almeno:\n" +
-        "   0-0 al 60': 1,75 · al 65': 1,59 · al 70': 1,48\n   1-0 o 0-1 al 70': 1,84 · 1-1 al 70': 1,83\n" +
-        "• NoGol dal vivo al 60': casa avanti e ospite a zero 1,45 · ospite avanti e casa a zero 1,61\n" +
-        "«Al massimo un altro gol» esce spesso (85-93%) ma paga troppo poco: di solito non conviene.\n" +
-        "Anche Under 2,5 di Pinnacle al massimo 1,80 (le partite senza restano): nei campionati maggiori +5-6 punti; i numeri qui sopra sono quelli senza, più prudenti.\n" +
-        "Sotto queste quote in media si perde." },
+      nota: "NoGol prima della partita: quota minima 1,61.\nDal vivo, «nessun altro gol» fino alla fine. Quota minima:\n0-0: 60' → 1,75 · 65' → 1,59 · 70' → 1,48\n1-0, 0-1 o 1-1 al 70' → 1,85" },
     { id: "gol", nome: "gol", f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("cl", "mt", 3.9, 10), sto("ot", "mt", 3.1, 5)]) },
-      nota: "Gol (segnano tutte e due): campionato con almeno 3,9 gol a partita e ospite con almeno 3,1 gol totali a partita (tutte, ultime 5).\n" +
-        "• Prima della partita: 62-65% (quota giusta 1,61): gioca solo con la quota almeno 1,61.\n" +
-        "• All'intervallo, se ha segnato una squadra sola: 1-0 → quota almeno 2,00 · 0-1 → quota almeno 1,87 (dal vivo aggiunge poco rispetto a tutte le partite).\n" +
-        "Anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): nei campionati maggiori Gol 62-64% contro 56%; i numeri qui sopra sono quelli senza, più prudenti.\n" +
-        "Sotto queste quote in media si perde." }
+      nota: "Gol (segnano tutte e due) prima della partita: quota minima 1,61.\nAll'intervallo, se ha segnato una squadra sola: 1-0 → 2,00 · 0-1 → 1,87" }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
@@ -2432,7 +2404,8 @@
         '<button class="pal-elimina" data-pelimina="' + esc(x.id) + '" aria-label="Elimina il filtro ' + esc(x.nome) + '">×</button></span>';
     }).join("");
     FILTRI_PRONTI.forEach(function (x) {   // v33.0: la didascalia del filtro pronto scelto
-      if (x.nota && filtroUguale(x.f)) h += '<p class="pal-spiega pal-nota-pronto">' + esc(x.nota) + "</p>";
+      if (x.nota && filtroUguale(x.f)) h += '<p class="pal-spiega pal-nota-pronto">' + esc(x.nota) +
+        "\nSotto la quota minima in media si perde.</p>";   // v34.0: didascalie corte (richiesta dell'utente)
     });
     return h;
   }
