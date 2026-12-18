@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "33.5";
+  var VERSIONE_APP = "33.6";
 
   var stato = {
     dati: null,
@@ -2262,7 +2262,8 @@
       (m.mercati || []).forEach(function (mk) {
         if (mk.k === c.k) mk.esiti.forEach(function (e) { if (e[0] === c.nome) q = quotaEsito(e); });
       });
-      if (!q || (c.op === "max" ? q > c.val + 1e-9 : q < c.val - 1e-9)) return false;
+      // v33.6 (richiesta dell'utente): se la partita non ha quell'esito su Pinnacle il criterio non la scarta
+      if (q && (c.op === "max" ? q > c.val + 1e-9 : q < c.val - 1e-9)) return false;
     }
     return true;
   }
@@ -2305,7 +2306,7 @@
       esc(String(nv.val).replace(".", ",")) + '"></label></div>' +
       bottoniCriterio("pquota", stato.qModifica) +
       '<p class="pal-spiega">Quota di Pinnacle di quell\'esito, anche se giochi un altro mercato. Esempio: Over 2,5 al massimo 1,90 ' +
-      "e, come mercato, Over 0,5 1° tempo.</p>";
+      "e, come mercato, Over 0,5 1° tempo. Le partite senza quell'esito su Pinnacle restano.</p>";
     return h;
   }
   // v32.9 (richiesta dell'utente): toccando un criterio si corregge al suo posto
@@ -2324,24 +2325,25 @@
     // v33.0 (richiesta dell'utente): il suo filtro per il gol dal 76' più il filtro A dell'analisi del 18/12/2026
     // (archivio, partite con i minuti dei gol, come lo calcola l'app: 2026 60,5% su 3.315, 2025 59,6% su 1.946)
     { id: "gol75", nome: "gol 75'", f: {
+      pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("ct", "m2t", 1.5, 8), sto("ot", "m2t", 1.5, 8), sto("ct", "o05", 8, 8), sto("ot", "o05", 8, 8),
                             sto("ct", "mt", 3.4, 10), sto("ot", "mt", 4, 10)]) },
       nota: "Gol dal 76' alla fine: 60% (quota giusta 1,66).\nAl 75' gioca «almeno un altro gol» solo con la quota almeno:\n" +
         "• avanti di 2 o più: 1,60\n• pari con gol (1-1, 2-2…): 1,65\n• avanti di 1: 1,75\n" +
-        "• 0-0: 2,25 (esce solo il 47%: di solito meglio saltare)\nSotto queste quote in media si perde." },
+        "• 0-0: 2,25 (esce solo il 47%: di solito meglio saltare)\nSotto queste quote in media si perde.\nDalla v33.6 anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): sulle partite dei campionati maggiori +5-9 punti; i numeri qui sopra sono quelli senza, più prudenti." },
     // v33.2 (scelta dell'utente): gol fra il 31' e la fine del 1° tempo; analisi del 18/12/2026 sull'archivio (2026 53,0% su 2.064,
     // 2025 54,0% su 1.163, base 39%); quote minime prudenti, dall'anno peggiore
-    { id: "gol30", nome: "gol 30'", f: { pSto: JSON.stringify([sto("ct", "mt", 4.1, 10), sto("ot", "mt", 4, 10)]) },
+    { id: "gol30", nome: "gol 30'", f: { pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]), pSto: JSON.stringify([sto("ct", "mt", 4.1, 10), sto("ot", "mt", 4, 10)]) },
       nota: "Gol fra il 31' e la fine del 1° tempo: 53% (quota giusta 1,89).\nAl 30' gioca «almeno un altro gol nel 1° tempo» solo con la quota almeno:\n" +
         "• avanti di 2 o più: 1,78\n• avanti di 1: 1,82\n• pari con gol (1-1, 2-2…): 1,90\n" +
-        "• 0-0: 2,15 (esce solo il 47%: di solito meglio saltare)\nAl 35' si scende di circa 10 punti. Sotto queste quote in media si perde." },
+        "• 0-0: 2,15 (esce solo il 47%: di solito meglio saltare)\nAl 35' si scende di circa 10 punti. Sotto queste quote in media si perde.\nDalla v33.6 anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): sulle partite dei campionati maggiori +5-9 punti; i numeri qui sopra sono quelli senza, più prudenti." },
     // v33.3 (scelta dell'utente): Over 0,5 1° tempo sullo 0-0; analisi del 18/12/2026 (0-0 al 10': 2026 74,8% su 2.740, 2025 76,2%,
     // base 62%); quote minime dall'anno peggiore. Le quote live dell'archivio (22/11-4/12) pagavano in media ~1,27: di rado sopra
-    { id: "over05_1t", nome: "over 0,5 1T", f: { pSto: JSON.stringify([sto("ct", "mt", 3.8, 10), sto("ot", "mt", 3.8, 10)]) },
+    { id: "over05_1t", nome: "over 0,5 1T", f: { pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]), pSto: JSON.stringify([sto("ct", "mt", 3.8, 10), sto("ot", "mt", 3.8, 10)]) },
       nota: "Over 0,5 1° tempo: 82% prima del via (quota giusta 1,22).\nSe è ancora 0-0, gioca solo con la quota almeno:\n" +
         "• al 5': 1,26\n• all'8': 1,30\n• al 10': 1,34\n• al 12': 1,37\n• al 15': 1,43\n• al 20': 1,58\n" +
         "Attenzione: nelle partite così il bookmaker dal vivo paga di solito circa 1,27 al 10', sotto il giusto. " +
-        "Gioca solo quando trovi la quota minima; sotto in media si perde." },
+        "Gioca solo quando trovi la quota minima; sotto in media si perde.\nDalla v33.6 anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): sulle partite dei campionati maggiori +5-9 punti; i numeri qui sopra sono quelli senza, più prudenti." },
     // v33.5 (scelta dell'utente): pareggio finale dal vivo; analisi del 18/12/2026. Storico (233.000 partite): 0-0 al 75' 70-71%;
     // quota X di Pinnacle ≤3,20 (9.200 partite 2026 dei campionati maggiori): 0-0 al 75' 76/64%. Insieme non giudicabile (poche
     // partite): quote minime prudenti, dal semestre peggiore con la sola quota
