@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "35.0";
+  var VERSIONE_APP = "35.1";
 
   var stato = {
     dati: null,
@@ -2377,8 +2377,8 @@
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("ct", "m2t", 1.5, 8), sto("ot", "m2t", 1.5, 8), sto("ct", "o05", 8, 8), sto("ot", "o05", 8, 8),
                             sto("ct", "mt", 3.4, 10), sto("ot", "mt", 4, 10), sto("cl", "mt", 3.2, 10),   // v33.8: campionato
-                            sto("cl", "g76", 57, 10)]) },   // v33.9: campionato con tanti gol dopo il 75'
-      nota: "Al 75': almeno un altro gol (esce 6 volte su 10).\nQuota minima: avanti di 2+ → 1,60 · pari con gol → 1,65 · avanti di 1 → 1,75 · 0-0 → meglio saltare" },
+                            sto("cl", "g76", 53, 10)]) },   // v35.1: 53% invece di 57% (più partite, −0,2/−0,6 punti)   // v33.9: campionato con tanti gol dopo il 75'
+      nota: "Al 75': almeno un altro gol (esce 6 volte su 10).\nQuota minima: avanti di 2+ → 1,56 · pari con gol → 1,63 · avanti di 1 → 1,70 · 0-0 → meglio saltare" },
     // v33.2 (scelta dell'utente): gol fra il 31' e la fine del 1° tempo; analisi del 18/12/2026 sull'archivio (2026 53,0% su 2.064,
     // 2025 54,0% su 1.163, base 39%); quote minime prudenti, dall'anno peggiore
     { id: "gol30", nome: "gol 30'", f: { pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
@@ -2412,8 +2412,8 @@
     // dell'utente al posto di 1,50): da solo Over 1,5 1T 47/46% contro 36/37% (football-data 2026, campionati maggiori)
     { id: "over15_1t", nome: "over 1,5 1T", f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
-      pSto: JSON.stringify([sto("cl", "mt", 4, 10), sto("ot", "mt", 2.5, 5)]) },
-      nota: "Over 1,5 1° tempo. Prima del via: quota minima 1,84.\nDal vivo, con 1 gol già fatto, un altro nel 1° tempo. Quota minima: 15' → 1,33 · 20' → 1,45 · 25' → 1,62 · 30' → 1,90\nSullo 0-0 meglio aspettare il primo gol (al 10' servono quote da 2,40)." },
+      pSto: JSON.stringify([sto("cl", "mt", 3.8, 10), sto("ot", "mt", 2.5, 5)]) },   // v35.1: 3,8 invece di 4,0
+      nota: "Over 1,5 1° tempo. Prima del via: quota minima 1,91.\nDal vivo, con 1 gol già fatto, un altro nel 1° tempo. Quota minima: 15' → 1,34 · 20' → 1,45 · 25' → 1,66 · 30' → 1,98\nSullo 0-0 meglio aspettare il primo gol (al 10' servono quote da 2,49)." },
     // v34.4 (scelta dell'utente, dopo un video su YouTube): almeno 2 gol nel 2° tempo, da giocare all'intervallo; analisi del
     // 18/12/2026 (archivio, 2025→2026): campionato ≥4,0 gol 63,9/63,1% (base 45/46%); per punteggio all'intervallo quote minime
     // dall'anno peggiore. Over 2,5 Pinnacle ≤1,60 da solo: 57/60% contro 47/49% (football-data 2026, campionati maggiori)
