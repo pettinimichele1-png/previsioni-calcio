@@ -671,6 +671,8 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 .sto-criterio.in-modifica { outline: 2px solid var(--turchese); }
 .sto-bottoni { display: flex; gap: 8px; }
 .pal-esito.sto-val { color: var(--turchese); }
+.pal-filtri { margin-top: 4px; gap: 4px 6px; }
+.pal-filtro { font-size: 11px; font-weight: 700; color: var(--turchese); background: rgba(79,209,197,.14); border-radius: 999px; padding: 1px 8px; }
 .sto-nuovo .tendina { grid-column: span 2; }
 .sto-nuovo .tendina:nth-child(-n+2) { grid-column: span 3; }
 /* v30.6: partite preferite */

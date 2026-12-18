@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "33.6";
+  var VERSIONE_APP = "33.7";
 
   var stato = {
     dati: null,
@@ -2113,18 +2113,21 @@
   // v28.7 (richiesta dell'utente): il mercato può essere un gruppo (tutte le linee) o uno preciso ("k:ou_1.5"),
   // e si può scegliere l'esito (1, X, 2, Over, Under, Gol...)
   function tipoEsito(nome) { return String(nome).split(" ")[0]; }
-  function mercatoPassa(mk) {
-    if (stato.pMercato === "tutti") return true;
-    if (stato.pMercato.indexOf("k:") === 0) return mk.k === stato.pMercato.slice(2);
-    return mk.gruppo === stato.pMercato;
+  // f: i campi del filtro (di solito stato; v33.7 anche un filtro pronto o salvato, per le etichette)
+  function mercatoPassa(mk, f) {
+    f = f || stato;
+    if (f.pMercato === "tutti") return true;
+    if (f.pMercato.indexOf("k:") === 0) return mk.k === f.pMercato.slice(2);
+    return mk.gruppo === f.pMercato;
   }
-  function esitoPassa(mk, e) {
-    if (!mercatoPassa(mk)) return false;
-    if (stato.pEsito !== "tutti" && tipoEsito(e[0]) !== stato.pEsito) return false;
+  function esitoPassa(mk, e, f) {
+    f = f || stato;
+    if (!mercatoPassa(mk, f)) return false;
+    if (f.pEsito !== "tutti" && tipoEsito(e[0]) !== f.pEsito) return false;
     var p = e[2] * 100, q = quotaEsito(e);
-    if (p < stato.pPmin - 1e-9 || p > stato.pPmax + 1e-9) return false;
-    if (stato.pQmin > 0 && !(q >= Q_PASSI[stato.pQmin] - 1e-9)) return false;
-    if (stato.pQmax < Q_ULTIMO && !(q <= Q_PASSI[stato.pQmax] + 1e-9)) return false;
+    if (p < f.pPmin - 1e-9 || p > f.pPmax + 1e-9) return false;
+    if (f.pQmin > 0 && !(q >= Q_PASSI[f.pQmin] - 1e-9)) return false;
+    if (f.pQmax < Q_ULTIMO && !(q <= Q_PASSI[f.pQmax] + 1e-9)) return false;
     return true;
   }
   // gli esiti della partita che passano i filtri, nell'ordine scelto (di solito dal più probabile)
@@ -2232,8 +2235,8 @@
                        pPmin: 0, pPmax: 100, pOrdine: "ora", pSto: "[]", pQuote: "[]" };
   // v31.8 (richiesta dell'utente): più campionati insieme. pLega resta "tutte" o un nome (come prima, anche nei filtri
   // salvati); con due o più campionati diventa la lista in JSON
-  function legheScelte() {
-    var v = stato.pLega;
+  function legheScelte(v) {
+    if (v === undefined) v = stato.pLega;
     if (!v || v === "tutte") return [];
     if (v.charAt(0) === "[") { try { var l = JSON.parse(v); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
     return [v];
@@ -2363,6 +2366,27 @@
   function valoreFiltro(f, c) { return f[c] !== undefined ? f[c] : FILTRO_VUOTO[c]; }
   function applicaFiltro(f) { CAMPI_FILTRO.forEach(function (c) { stato[c] = valoreFiltro(f, c); }); }
   function filtroUguale(f) { return CAMPI_FILTRO.every(function (c) { return valoreFiltro(f, c) === stato[c]; }); }
+  // v33.7 (richiesta dell'utente): sotto ogni partita i nomi dei filtri pronti e salvati a cui appartiene,
+  // con le stesse regole di quando il filtro si sceglie (tranne giorno, ricerca e ordine, che non sono criteri)
+  function listaJson(t) { try { var v = JSON.parse(t || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function nelFiltro(m, x) {
+    var f = {};
+    CAMPI_FILTRO.forEach(function (c) { f[c] = valoreFiltro(x.f, c); });
+    var leghe = legheScelte(f.pLega), cq = listaJson(f.pQuote), cs = listaJson(f.pSto);
+    var esiti = f.pMercato !== "tutti" || f.pEsito !== "tutti" || f.pQmin > 0 || f.pQmax < Q_ULTIMO || f.pPmin > 0 || f.pPmax < 100;
+    if (!leghe.length && !cq.length && !cs.length && !esiti && f.pOra === "tutte") return false;   // nessun criterio
+    if (leghe.length && leghe.indexOf(m.campionato) < 0) return false;
+    if (f.pOra !== "tutte" && fasciaOra(data(m.inizio)) !== f.pOra) return false;
+    if (cq.length && !quotePassano(m, cq)) return false;
+    if (esiti && !(m.mercati || []).some(function (mk) { return mk.esiti.some(function (e) { return esitoPassa(mk, e, f); }); })) return false;
+    if (cs.length) { var r = stoPassa(m, cs); if (!r || r === "senza") return false; }
+    return true;
+  }
+  function filtriDellaPartita(m) {
+    return FILTRI_PRONTI.concat(filtriSalvati().map(function (x) {
+      return { nome: "★ " + x.nome, f: x.f };
+    })).filter(function (x) { return nelFiltro(m, x); }).map(function (x) { return x.nome; });
+  }
   function filtroCorrente() { var f = {}; CAMPI_FILTRO.forEach(function (c) { f[c] = stato[c]; }); return f; }
   function rigaPronti() {
     var salvati = filtriSalvati();
@@ -2761,7 +2785,7 @@
     var filtro = filtroAttivo();
     // v30.2: i criteri sullo storico (storico.json si scarica la prima volta che servono)
     var criteri = stoCriteri(), senzaSto = 0;
-    if (criteri.length && !stato.sto) caricaStorico();
+    if (!stato.sto) caricaStorico();   // v33.7: serve anche alle etichette dei filtri
     var filtrate = delGiorno.filter(function (m) { return !scelteL.length || scelteL.indexOf(m.campionato) >= 0; })
       .filter(function (m) { return !criteriQ.length || quotePassano(m, criteriQ); })
       .filter(function (m) { return stato.pOra === "tutte" || fasciaOra(data(m.inizio)) === stato.pOra; })
@@ -2850,7 +2874,7 @@
           }
         }
         var max = Math.max(p["1"], p["X"], p["2"]);
-        var sotto;
+        var sotto, nomiF = filtriDellaPartita(m);
         if (filtro) {
           sotto = x.scelti.slice(0, 3).map(function (e) {
             return '<span class="pal-esito"><b>' + esc(nomeEsito(e)) + "</b> " + pct(e.p) + " · " +
@@ -2873,6 +2897,7 @@
           }).join("") + "</div></div>" +
           (sotto ? '<div class="pal-sotto">' + sotto + "</div>" : "") +
           (x.sto && x.sto.length ? '<div class="pal-sotto">' + x.sto.map(function (t) { return '<span class="pal-esito sto-val">' + esc(t) + "</span>"; }).join("") + "</div>" : "") +
+          (nomiF.length ? '<div class="pal-sotto pal-filtri">' + nomiF.map(function (t) { return '<span class="pal-filtro">' + esc(t) + "</span>"; }).join("") + "</div>" : "") +
           "</a>";
       });
       html += "</section>";
