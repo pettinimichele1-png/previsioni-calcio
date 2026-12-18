@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "33.8";
+  var VERSIONE_APP = "33.9";
 
   var stato = {
     dati: null,
@@ -2330,17 +2330,21 @@
     { id: "gol75", nome: "gol 75'", f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("ct", "m2t", 1.5, 8), sto("ot", "m2t", 1.5, 8), sto("ct", "o05", 8, 8), sto("ot", "o05", 8, 8),
-                            sto("ct", "mt", 3.4, 10), sto("ot", "mt", 4, 10), sto("cl", "mt", 3.2, 10)]) },   // v33.8: campionato
+                            sto("ct", "mt", 3.4, 10), sto("ot", "mt", 4, 10), sto("cl", "mt", 3.2, 10),   // v33.8: campionato
+                            sto("cl", "g76", 57, 10)]) },   // v33.9: campionato con tanti gol dopo il 75'
       nota: "Gol dal 76' alla fine: 60% (quota giusta 1,66).\nAl 75' gioca «almeno un altro gol» solo con la quota almeno:\n" +
         "• avanti di 2 o più: 1,60\n• pari con gol (1-1, 2-2…): 1,65\n• avanti di 1: 1,75\n" +
         "• 0-0: 2,25 (esce solo il 47%: di solito meglio saltare)\nSotto queste quote in media si perde.\n" +
-        "Dalla v33.8 anche campionato con almeno 3,2 gol a partita: +1 punto (61-62% nel 2025 e nel 2026), circa 1 partita su 6 in meno.\nDalla v33.6 anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): sulle partite dei campionati maggiori +5-9 punti; i numeri qui sopra sono quelli senza, più prudenti." },
+        "Dalla v33.8 anche campionato con almeno 3,2 gol a partita: +1 punto (61-62% nel 2025 e nel 2026), circa 1 partita su 6 in meno.\n" +
+        "Dalla v33.9 anche campionato con gol dopo il 75' almeno nel 57% delle partite: altri +2 punti (63% nel 2025 e nel 2026), circa 1 partita su 3 in meno.\nDalla v33.6 anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): sulle partite dei campionati maggiori +5-9 punti; i numeri qui sopra sono quelli senza, più prudenti." },
     // v33.2 (scelta dell'utente): gol fra il 31' e la fine del 1° tempo; analisi del 18/12/2026 sull'archivio (2026 53,0% su 2.064,
     // 2025 54,0% su 1.163, base 39%); quote minime prudenti, dall'anno peggiore
-    { id: "gol30", nome: "gol 30'", f: { pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]), pSto: JSON.stringify([sto("ct", "mt", 4.1, 10), sto("ot", "mt", 4, 10)]) },
+    { id: "gol30", nome: "gol 30'", f: { pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
+      pSto: JSON.stringify([sto("ct", "mt", 4.1, 10), sto("ot", "mt", 4, 10), sto("cl", "p1t", 81, 10)]) },   // v33.9: campionato
       nota: "Gol fra il 31' e la fine del 1° tempo: 53% (quota giusta 1,89).\nAl 30' gioca «almeno un altro gol nel 1° tempo» solo con la quota almeno:\n" +
         "• avanti di 2 o più: 1,78\n• avanti di 1: 1,82\n• pari con gol (1-1, 2-2…): 1,90\n" +
-        "• 0-0: 2,15 (esce solo il 47%: di solito meglio saltare)\nAl 35' si scende di circa 10 punti. Sotto queste quote in media si perde.\nDalla v33.6 anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): sulle partite dei campionati maggiori +5-9 punti; i numeri qui sopra sono quelli senza, più prudenti." },
+        "• 0-0: 2,15 (esce solo il 47%: di solito meglio saltare)\nAl 35' si scende di circa 10 punti. Sotto queste quote in media si perde.\n" +
+        "Dalla v33.9 anche campionato con gol nel 1° tempo almeno nell'81% delle partite: 58% e 55% (2025 e 2026) contro 54% e 53%, circa 1 partita su 3 in meno.\nDalla v33.6 anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): sulle partite dei campionati maggiori +5-9 punti; i numeri qui sopra sono quelli senza, più prudenti." },
     // v33.3 (scelta dell'utente): Over 0,5 1° tempo sullo 0-0; analisi del 18/12/2026 (0-0 al 10': 2026 74,8% su 2.740, 2025 76,2%,
     // base 62%); quote minime dall'anno peggiore. Le quote live dell'archivio (22/11-4/12) pagavano in media ~1,27: di rado sopra
     { id: "over05_1t", nome: "over 0,5 1T", f: { pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]), pSto: JSON.stringify([sto("ct", "mt", 3.8, 10), sto("ot", "mt", 3.8, 10), sto("cl", "mt", 3.2, 10)]) },   // v33.8: campionato
@@ -2354,13 +2358,37 @@
     // partite): quote minime prudenti, dal semestre peggiore con la sola quota
     { id: "pareggio", nome: "pareggio", f: {
       pQuote: JSON.stringify([qmax("1x2", "X", 3.2)]),
-      pSto: JSON.stringify([stoMax("ct", "mt", 2, 10), stoMax("ot", "mt", 2, 10), stoMax("cl", "mt", 2.2, 10)]) },   // v33.8: campionato
+      pSto: JSON.stringify([stoMax("ct", "mt", 2, 10), stoMax("ot", "mt", 2, 10), stoMax("cl", "mt", 2.2, 10),   // v33.8: campionato
+                            stoMax("cl", "g76", 33, 10)]) },   // v33.9: campionato con pochi gol dopo il 75'
       nota: "X finale, da giocare dal vivo con la partita in parità (prima della partita esce solo il 30-35%: lì non conviene).\n" +
         "Gioca X solo con la quota almeno:\n• 0-0 al 70': 1,76 · al 75': 1,56 · all'80': 1,36\n" +
         "• pari con gol (1-1, 2-2…) al 70': 1,79 · al 75': 1,69 · all'80': 1,58\n" +
         "Se una squadra è avanti di un gol, l'X esce meno di 1 volta su 5: non giocarlo.\n" +
         "Dalla v33.8 anche campionato con al massimo 2,2 gol a partita: +2-3 punti dal vivo (0-0 al 75' 72-74%, pari con gol al 75' 66-70%), circa 1 partita su 3 in meno.\n" +
-        "Filtro meno provato degli altri (la quota Pinnacle c'era solo per i campionati maggiori): tieni il conto di come va." }
+        "Dalla v33.9 anche campionato con gol dopo il 75' al massimo nel 33% delle partite: pari al 75' → X 75% e 78% (2025 e 2026) contro 70% e 73%; restano circa 1 partita su 3.\n" +
+        "Filtro meno provato degli altri (la quota Pinnacle c'era solo per i campionati maggiori): tieni il conto di come va." },
+    // v33.9 (scelta dell'utente): due filtri nuovi dall'analisi del 18/12/2026 (archivio, 204.673 partite, scelto sul 2025 e
+    // controllato sul 2026); quota di Pinnacle dalle quote tipo Pinnacle di football-data 2026 (campionati maggiori), da sola:
+    // con il campionato non giudicabile (lì i campionati con così pochi o tanti gol quasi non ci sono). Quote minime dall'anno peggiore
+    { id: "pochi_gol", nome: "pochi gol", f: {
+      pQuote: JSON.stringify([qmax("ou_2.5", "Under 2,5", 1.8)]),
+      pSto: JSON.stringify([stoMax("cl", "mt", 1.9, 10)]) },
+      nota: "Pochi gol: campionato con al massimo 1,9 gol a partita. Serve per due giocate.\n" +
+        "• NoGol prima della partita: 62-63% (quota giusta 1,61): gioca solo con la quota almeno 1,61.\n" +
+        "• Under dal vivo, «nessun altro gol» fino alla fine, solo con la quota almeno:\n" +
+        "   0-0 al 60': 1,75 · al 65': 1,59 · al 70': 1,48\n   1-0 o 0-1 al 70': 1,84 · 1-1 al 70': 1,83\n" +
+        "• NoGol dal vivo al 60': casa avanti e ospite a zero 1,45 · ospite avanti e casa a zero 1,61\n" +
+        "«Al massimo un altro gol» esce spesso (85-93%) ma paga troppo poco: di solito non conviene.\n" +
+        "Anche Under 2,5 di Pinnacle al massimo 1,80 (le partite senza restano): nei campionati maggiori +5-6 punti; i numeri qui sopra sono quelli senza, più prudenti.\n" +
+        "Sotto queste quote in media si perde." },
+    { id: "gol", nome: "gol", f: {
+      pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
+      pSto: JSON.stringify([sto("cl", "mt", 3.9, 10), sto("ot", "mt", 3.1, 5)]) },
+      nota: "Gol (segnano tutte e due): campionato con almeno 3,9 gol a partita e ospite con almeno 3,1 gol totali a partita (tutte, ultime 5).\n" +
+        "• Prima della partita: 62-65% (quota giusta 1,61): gioca solo con la quota almeno 1,61.\n" +
+        "• All'intervallo, se ha segnato una squadra sola: 1-0 → quota almeno 2,00 · 0-1 → quota almeno 1,87 (dal vivo aggiunge poco rispetto a tutte le partite).\n" +
+        "Anche Over 2,5 di Pinnacle al massimo 1,60 (le partite senza restano): nei campionati maggiori Gol 62-64% contro 56%; i numeri qui sopra sono quelli senza, più prudenti.\n" +
+        "Sotto queste quote in media si perde." }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
@@ -2378,6 +2406,7 @@
     var leghe = legheScelte(f.pLega), cq = listaJson(f.pQuote), cs = listaJson(f.pSto);
     var esiti = f.pMercato !== "tutti" || f.pEsito !== "tutti" || f.pQmin > 0 || f.pQmax < Q_ULTIMO || f.pPmin > 0 || f.pPmax < 100;
     if (!leghe.length && !cq.length && !cs.length && !esiti && f.pOra === "tutte") return false;   // nessun criterio
+    if (m.senza_pin && (!cs.length || esiti)) return false;   // v33.9: come nella ricerca
     if (leghe.length && leghe.indexOf(m.campionato) < 0) return false;
     if (f.pOra !== "tutte" && fasciaOra(data(m.inizio)) !== f.pOra) return false;
     if (cq.length && !quotePassano(m, cq)) return false;
@@ -2547,8 +2576,7 @@
     var v = preferiti();
     if (v[id]) delete v[id];
     else {
-      var m = null;
-      ((stato.pal && stato.pal.partite) || []).forEach(function (x) { if (x.id === id) m = x; });
+      var m = palTrova(id);
       if (!m) return;
       v[id] = { casa: m.casa, fuori: m.fuori, inizio: m.inizio, campionato: m.campionato };
     }
@@ -2759,7 +2787,10 @@
   }
 
   function vistaPalinsesto() {
-    var tutte = stato.pal.partite || [];
+    // v33.9 (richiesta dell'utente): con un criterio sullo storico anche le partite di oggi e domani senza Pinnacle
+    var conPin = stato.pal.partite || [];
+    var tutte = stoCriteri().length && (stato.pal.senza_pinnacle || []).length ? conPin.concat(stato.pal.senza_pinnacle)
+      .sort(function (a, b) { return data(a.inizio) - data(b.inizio); }) : conPin;
     var giorni = [];
     tutte.forEach(function (m) {
       var k = chiaveGiorno(data(m.inizio));
@@ -2787,7 +2818,7 @@
     }
     var filtro = filtroAttivo();
     // v30.2: i criteri sullo storico (storico.json si scarica la prima volta che servono)
-    var criteri = stoCriteri(), senzaSto = 0;
+    var criteri = stoCriteri(), senzaSto = 0, senzaPin = 0;
     if (!stato.sto) caricaStorico();   // v33.7: serve anche alle etichette dei filtri
     var filtrate = delGiorno.filter(function (m) { return !scelteL.length || scelteL.indexOf(m.campionato) >= 0; })
       .filter(function (m) { return !criteriQ.length || quotePassano(m, criteriQ); })
@@ -2797,13 +2828,15 @@
       .filter(function (x) {
         if (!criteri.length) return true;
         var r = stoPassa(x.m, criteri);
-        if (r === "senza") { senzaSto++; return false; }
+        if (r === "senza") { if (!x.m.senza_pin) senzaSto++; return false; }
         x.sto = r;
+        if (r && x.m.senza_pin) senzaPin++;
         return !!r;
       });
     var ordinato = stato.pOrdine !== "ora";
     function chiaveOrdine(x) {
       var p = x.m.pin;
+      if (!p) return stato.pOrdine === "qbassa" ? 99 : -1;   // v33.9: senza Pinnacle in fondo
       if (stato.pOrdine === "prob") return x.scelti.length ? x.scelti[0].p : Math.max(p["1"], p["X"], p["2"]);
       if (stato.pOrdine === "qbassa") return x.scelti.length ? x.scelti[0].qf : Math.min(p.q1 || 99, p.qX || 99, p.q2 || 99);
       return x.scelti.length ? x.scelti[0].qf : Math.max(p.q1 || 0, p.qX || 0, p.q2 || 0);
@@ -2823,6 +2856,7 @@
     var agg = stato.pal.generato ? oraDi(data(stato.pal.generato)) : "";
     var n = filtrate.length;
     var html = testa("Palinsesto", "Quote Pinnacle · aggiornato alle " + agg + " · " + n + (n === 1 ? " partita" : " partite") +
+                     (senzaPin ? " (" + senzaPin + " senza Pinnacle)" : "") +
                      (criteri.length && stato.sto && senzaSto ? " · " + senzaSto + " senza storico escluse" : ""));
     // v28.2: campionati divisi per paese, con la bandiera
     var perPaese = {}, paesi = [];
@@ -2842,10 +2876,10 @@
       }) };
     }));
     // v28.4: in alto solo ricerca, giorno e "Filtri"; il resto nel pannello che si apre
-    var opMerc = opMercati(tutte);
+    var opMerc = opMercati(conPin);
     if (stato.pMercato !== "tutti" && JSON.stringify(opMerc).indexOf('"' + stato.pMercato + '"') < 0) stato.pMercato = "tutti";
     if (esitiDelMercato().indexOf(stato.pEsito) < 0) stato.pEsito = "tutti";
-    stato.pQuoteHtml = quotePannello(tutte);
+    stato.pQuoteHtml = quotePannello(conPin);
     var barraHtml = barraPalinsesto(giorni, opLeghe, cerca, opMerc);
     html += '<div class="corpo">';
     if (criteri.length && !stato.sto) {
@@ -2866,7 +2900,7 @@
       g.partite.forEach(function (x) {
         var segna = !ordinato && !adessoTrovato && !x.m.risultato && (palInCorso(x.m) || data(x.m.inizio).getTime() > Date.now());
         if (segna) adessoTrovato = true;
-        var m = x.m, p = m.pin, r = m.risultato;
+        var m = x.m, p = m.pin || {}, r = m.risultato;
         // v28.2: l'elenco per orario è diviso in fasce orarie
         if (!ordinato) {
           var f = fasciaOra(data(m.inizio));
@@ -2894,13 +2928,14 @@
                                        palInCorso(m) ? '<span class="badge">IN CORSO</span>' : "") +
           (m.value_bet ? '<span class="tag-valore">VALUE BET</span>' : "") + stellina(m.id, pref) + "</div></div>" +
           '<div class="riga"><div class="squadre"><span>' + esc(m.casa) + "</span><span>" + esc(m.fuori) + "</span></div>" +
-          '<div class="pillole">' + ["1", "X", "2"].map(function (k) {
+          (m.senza_pin ? "" : '<div class="pillole">' + ["1", "X", "2"].map(function (k) {
             return '<div class="pillola quota' + (p[k] === max ? " forte" : "") + '"><small>' + k + "</small><b>" +
               quota(p["q" + k]) + "</b><i>" + pct(p[k]) + "</i></div>";
-          }).join("") + "</div></div>" +
+          }).join("") + "</div>") + "</div>" +
           (sotto ? '<div class="pal-sotto">' + sotto + "</div>" : "") +
           (x.sto && x.sto.length ? '<div class="pal-sotto">' + x.sto.map(function (t) { return '<span class="pal-esito sto-val">' + esc(t) + "</span>"; }).join("") + "</div>" : "") +
-          (nomiF.length ? '<div class="pal-sotto pal-filtri">' + nomiF.map(function (t) { return '<span class="pal-filtro">' + esc(t) + "</span>"; }).join("") + "</div>" : "") +
+          (nomiF.length || m.senza_pin ? '<div class="pal-sotto pal-filtri">' + nomiF.map(function (t) { return '<span class="pal-filtro">' + esc(t) + "</span>"; }).join("") +
+            (m.senza_pin ? '<span class="pal-filtro senza">senza quota Pinnacle</span>' : "") + "</div>" : "") +
           "</a>";
       });
       html += "</section>";
@@ -2957,7 +2992,8 @@
       riga("Gol subiti a partita", numSto(c.subiti), numSto(f.subiti), numSto(l.subiti)) +
       riga("Vinte", pc(c.v), pc(f.v), pc(l.v)) + riga("Pari", pc(c.x), pc(f.x), pc(l.x)) + riga("Perse", pc(c.p), pc(f.p), pc(l.p)) +
       riga("Over 2,5", pc(c.over25), pc(f.over25), pc(l.over25)) + riga("Gol", pc(c.gol), pc(f.gol), pc(l.gol)) +
-      riga("Over 0,5 1° tempo", pc(c.over05_1t), pc(f.over05_1t), pc(l.over05_1t)) + "</div>" +
+      riga("Over 0,5 1° tempo", pc(c.over05_1t), pc(f.over05_1t), pc(l.over05_1t)) +
+      (l.g76 != null ? riga("Gol dopo il 75'", "–", "–", pc(Math.round(l.g76))) : "") + "</div>" +   // v33.9
       '<p class="testo fioco">Casa = la squadra di casa nelle partite in casa; ospite = l\'ospite nelle partite fuori; solo questo ' +
       "campionato, stagione in corso. Per il campionato: fatti = gol di casa, subiti = gol dell'ospite, vinte/pari/perse = 1/X/2." +
       ((c.n || 0) < 10 || (f.n || 0) < 10 ? " Con meno di 10 partite i numeri dicono poco." : "") +
@@ -2986,6 +3022,9 @@
                  ["cl", "Campionato (stagione)"]];
   var STO_CHI_BREVE = { cc: "Casa", of: "Ospite", ct: "Casa (tutte)", ot: "Ospite (tutte)", cl: "Campionato" };
   var STO_CAMP_MIN = 20;
+  // v33.9 (richiesta dell'utente): anche % di partite del campionato con gol nel 1° tempo e con gol dopo il 75'
+  var STO_CL_COSA = [["mt", "Gol totali a partita"], ["p1t", "% partite con gol nel 1° tempo"], ["g76", "% partite con gol dopo il 75'"]];
+  function stoClPerc(c) { return c.chi === "cl" && (c.cosa === "p1t" || c.cosa === "g76"); }
   var STO_COSA = [
     { gruppo: "Quante partite", voci: [["o05", "Over 0,5"], ["o15", "Over 1,5"], ["o25", "Over 2,5"], ["o35", "Over 3,5"],
       ["u05", "Under 0,5"], ["u15", "Under 1,5"], ["u25", "Under 2,5"], ["u35", "Under 3,5"],
@@ -3006,6 +3045,8 @@
   function stoNomeCosa(k) { return nomeOpzione(STO_COSA[0].voci.concat(STO_COSA[1].voci), k); }
   function stoEtichetta(c) {
     var chi = nomeOpzione(STO_CHI, c.chi), op = c.op === "max" ? "al massimo " : "almeno ";
+    if (stoClPerc(c)) return "Campionato: partite con gol " + (c.cosa === "p1t" ? "nel 1° tempo " : "dopo il 75' ") + op +
+      String(c.val).replace(".", ",") + "% (stagione)";
     if (c.chi === "cl") return "Campionato: gol a partita " + op + numSto(c.val).replace(/,00$/, "") + " (stagione)";
     if (STO_MEDIE[c.cosa]) return chi + ": " + stoNomeCosa(c.cosa).toLowerCase() + " a partita " + op + numSto(c.val).replace(/,00$/, "") +
       " (ultime " + c.n + ")";
@@ -3015,7 +3056,10 @@
   function stoValore(s, c) {
     if (c.chi === "cl") {   // v33.8: media gol del campionato nella stagione; con meno di 20 partite non vale
       var l = s.campionato;
-      return l && l.n >= STO_CAMP_MIN && l.fatti != null && l.subiti != null ? l.fatti + l.subiti : null;
+      if (!l) return null;
+      if (c.cosa === "p1t") return l.n1t >= STO_CAMP_MIN && l.over05_1t != null ? l.over05_1t : null;   // v33.9
+      if (c.cosa === "g76") return l.nm >= STO_CAMP_MIN && l.g76 != null ? l.g76 : null;
+      return l.n >= STO_CAMP_MIN && l.fatti != null && l.subiti != null ? l.fatti + l.subiti : null;
     }
     var sq = c.chi === "cc" || c.chi === "ct" ? s.casa : s.fuori;
     var righe = ((c.chi === "cc" || c.chi === "of" ? sq.u : sq.t) || []).slice(0, c.n);
@@ -3066,14 +3110,18 @@
     for (var i = 0; i < criteri.length; i++) {
       var c = criteri[i], v = stoValore(s, c);
       if (v == null || (c.op === "max" ? v > c.val + 1e-9 : v < c.val - 1e-9)) return null;
-      if (c.chi === "cl") { valori.push("Campionato gol a partita " + numSto(v)); continue; }
+      if (c.chi === "cl") {
+        valori.push(stoClPerc(c) ? "Campionato gol " + (c.cosa === "p1t" ? "nel 1° tempo " : "dopo il 75' ") + String(v).replace(".", ",") + "%" :
+          "Campionato gol a partita " + numSto(v));
+        continue;
+      }
       valori.push(STO_CHI_BREVE[c.chi] + " " + stoNomeCosa(c.cosa) + " " +
         (STO_MEDIE[c.cosa] ? numSto(v) : v + "/" + c.n));
     }
     return valori;
   }
   function stoPannello() {
-    var criteri = stoCriteri(), nv = stato.stoNuovo, media = !!STO_MEDIE[nv.cosa];
+    var criteri = stoCriteri(), nv = stato.stoNuovo, media = !!STO_MEDIE[nv.cosa], perc = stoClPerc(nv);
     function sel(campo, opzioni) {
       var h = '<select data-pstonuovo="' + campo + '">';
       opzioni.forEach(function (o) {
@@ -3093,15 +3141,17 @@
     }).join("") + "</div>" : '<p class="pal-spiega">Nessun criterio. Esempio: casa in casa, Over 1,5 almeno 8 su 10.</p>';
     h += '<div class="tendine sto-nuovo">' +
       '<label class="tendina"><span>Chi</span>' + sel("chi", STO_CHI) + "</label>" +
-      '<label class="tendina"><span>Cosa</span>' + sel("cosa", nv.chi === "cl" ? [["mt", "Gol totali a partita"]] : STO_COSA) + "</label>" +
+      '<label class="tendina"><span>Cosa</span>' + sel("cosa", nv.chi === "cl" ? STO_CL_COSA : STO_COSA) + "</label>" +
       '<label class="tendina"><span>Condizione</span>' + sel("op", [["min", "Almeno"], ["max", "Al massimo"]]) + "</label>" +
-      '<label class="tendina"><span>' + (media ? "Gol a partita" : "Partite") + '</span><input type="number" inputmode="decimal" data-pstoval="1" min="0" max="' +
-      (media ? 10 : nv.n) + '" step="' + (media ? "0.1" : "1") + '" value="' + nv.val + '"></label>' +
+      '<label class="tendina"><span>' + (perc ? "Percentuale" : media ? "Gol a partita" : "Partite") + '</span><input type="number" inputmode="decimal" data-pstoval="1" min="0" max="' +
+      (perc ? 100 : media ? 10 : nv.n) + '" step="' + (media && !perc ? "0.1" : "1") + '" value="' + nv.val + '"></label>' +
       (nv.chi === "cl" ? "" : '<label class="tendina"><span>Su quante</span>' + sel("n", [["5", "Ultime 5"], ["8", "Ultime 8"], ["10", "Ultime 10"]]) + "</label>") +
       "</div>" + bottoniCriterio("psto", stato.stoModifica) +
       '<p class="pal-spiega">Restano le partite che rispettano tutti i criteri. Le partite senza storico (di solito quelle oltre ' +
       "domani) non compaiono. Casa in casa e ospite fuori contano tutte le competizioni. I minuti dei gol non ci sono nell'archivio. " +
-      "Campionato: gol a partita in tutta la stagione; con meno di 20 partite giocate la partita non passa.</p>";
+      "Campionato: gol a partita e percentuali in tutta la stagione; con meno di 20 partite giocate la partita non passa " +
+      "(gol dopo il 75': solo le partite con i minuti dei gol). Con un criterio sullo storico compaiono anche le partite " +
+      "di oggi e domani senza quote Pinnacle, segnate così.</p>";
     return h;
   }
   function puntiAndamento(id, k) {
@@ -3256,9 +3306,14 @@
         }).join("") + "</div>" + graficoQuote(m, scelta.k, ["Over", "Under"]);
     });
   }
-  function vistaPalPartita(id) {
+  // v33.9: la partita del palinsesto, anche fra quelle senza Pinnacle
+  function palTrova(id) {
     var m = null;
-    (stato.pal.partite || []).forEach(function (x) { if (x.id === id) m = x; });
+    ((stato.pal && stato.pal.partite) || []).concat((stato.pal && stato.pal.senza_pinnacle) || []).forEach(function (x) { if (x.id === id) m = x; });
+    return m;
+  }
+  function vistaPalPartita(id) {
+    var m = palTrova(id);
     var torna = stato.indietroPal, nomeTorna = !torna ? "Palinsesto" : torna.indexOf("#/valuebet") === 0 ? "Value bet" : torna.indexOf("#/livevb") === 0 ? "Live value bet" :
       torna.indexOf("#/movimenti") === 0 ? "Movimenti" : torna === "#/" || torna === "#/oggi" ? "Oggi" : "Indietro";
     var indietro = '<a class="indietro" href="' + esc(torna || "#/palinsesto") + '">' + icona("sinistra") + esc(nomeTorna) + "</a>";
@@ -3289,6 +3344,11 @@
         " da " + quota(x.q_prima) + " a " + quota(x.q_ora) + "</b><small>" + (su ? "+" : "−") + Math.round(Math.abs(x.punti) * 100) +
         " punti di probabilità · dettagli in Movimenti</small></span>" + icona("destra", "freccia") + "</a>";
     });
+    if (m.senza_pin) {   // v33.9: niente quote, solo lo storico
+      return html + '<p class="testo fioco">Questa partita non ha quote Pinnacle: compare solo nella ricerca con i criteri sullo storico.</p>' +
+        '<h2 class="titoletto">Storico</h2>' + sezione("sto|" + m.id, true, "Storico delle squadre", "casa in casa, ospite fuori",
+        function () { return bloccoStorico(m); }) + "</div>";
+    }
     var mercati = m.mercati || [];
     var filtro = filtroAttivo();
     function trova(k) { for (var i = 0; i < mercati.length; i++) if (mercati[i].k === k) return mercati[i]; return null; }
@@ -4013,8 +4073,10 @@
       var cs = el.getAttribute("data-pstonuovo"), nv = stato.stoNuovo;
       nv[cs] = cs === "n" ? Number(el.value) : el.value;
       if (cs === "chi" && nv.chi === "cl") { nv.cosa = "mt"; nv.n = 10; nv.val = 2.5; }   // v33.8
-      if (cs === "cosa") nv.val = STO_MEDIE[nv.cosa] ? 2.5 : Math.min(8, nv.n);
-      if (!STO_MEDIE[nv.cosa] && nv.val > nv.n) nv.val = nv.n;
+      else if (cs === "chi" && (nv.cosa === "p1t" || nv.cosa === "g76")) { nv.cosa = "mt"; nv.val = 2.5; }   // v33.9
+      if (cs === "cosa") nv.val = nv.chi === "cl" ? (nv.cosa === "p1t" ? 75 : nv.cosa === "g76" ? 50 : 2.5) :
+        STO_MEDIE[nv.cosa] ? 2.5 : Math.min(8, nv.n);
+      if (!STO_MEDIE[nv.cosa] && !stoClPerc(nv) && nv.val > nv.n) nv.val = nv.n;
       var pan = schermo.querySelector('[data-agg="sto"]');
       if (pan) pan.innerHTML = stoPannello();
       return;
@@ -4093,7 +4155,8 @@
     else if (el.hasAttribute("data-pstoaggiungi")) {   // v30.2
       var inp = schermo.querySelector("[data-pstoval]"), nc = stato.stoNuovo;
       if (inp) nc.val = Number(String(inp.value).replace(",", ".")) || 0;
-      if (!STO_MEDIE[nc.cosa]) nc.val = Math.max(0, Math.min(nc.n, Math.round(nc.val)));
+      if (stoClPerc(nc)) nc.val = Math.max(0, Math.min(100, nc.val));   // v33.9: percentuale del campionato
+      else if (!STO_MEDIE[nc.cosa]) nc.val = Math.max(0, Math.min(nc.n, Math.round(nc.val)));
       var lista = stoCriteri(), nuovoSto = { chi: nc.chi, cosa: nc.cosa, op: nc.op, val: nc.val, n: nc.n };
       if (stato.stoModifica != null && lista[stato.stoModifica]) lista[stato.stoModifica] = nuovoSto;   // v32.9
       else lista.push(nuovoSto);
