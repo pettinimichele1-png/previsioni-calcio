@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "34.1";
+  var VERSIONE_APP = "34.2";
 
   var stato = {
     dati: null,
@@ -47,6 +47,7 @@
     pPmax: 100,
     pPannello: false,          // palinsesto (v28.4): pannello dei filtri aperto
     pPref: false,              // palinsesto (v30.6): solo le partite preferite
+    pEtich: false,             // palinsesto (v34.2): solo le partite con l'etichetta di almeno un filtro
     pEsito: "tutti",           // palinsesto (v28.7): esito scelto (1, X, Over, Gol...); pMercato può essere anche "k:ou_1.5"
     pSto: "[]",                // palinsesto (v30.2): criteri sullo storico, come testo JSON (così si confrontano e si salvano)
     pQuote: "[]",              // palinsesto (v31.8): quote di un mercato qualsiasi ({k, nome, op, val}), come testo JSON
@@ -232,7 +233,8 @@
     info: '<circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5M12 7.9v.2"></path>',
     vinta: '<path d="M5 12.5l4.5 4.5L19 7.5"></path>',
     persa: '<path d="M7 7l10 10M17 7L7 17"></path>',
-    avviso: '<path d="M12 3l9.5 17h-19z"></path><path d="M12 10v4M12 17.5v.5"></path>'
+    avviso: '<path d="M12 3l9.5 17h-19z"></path><path d="M12 10v4M12 17.5v.5"></path>',
+    etichetta: '<path d="M3.5 12.3V4.5a1 1 0 0 1 1-1h7.8l8.2 8.2-8.8 8.8z"></path><circle cx="8.2" cy="8.2" r="1.3"></circle>'   // v34.2
   };
   function icona(nome, cls) {
     return '<svg class="ic' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + PERCORSI[nome] + "</svg>";
@@ -2573,6 +2575,9 @@
       selectP("pGiorno", cerca ? [[stato.pGiorno, "Tutti"]] : opGiorni, "pal-giorno", "Giorno") +
       '<button class="pal-bottone pal-stelle' + (stato.pPref ? " aperto" : "") + '" data-psolopref="1" aria-pressed="' + !!stato.pPref +
       '" aria-label="Solo le preferite">' + (stato.pPref ? "★" : "☆") + "</button>" +
+      // v34.2 (richiesta dell'utente): solo le partite con l'etichetta di almeno un filtro, in tutti i giorni
+      '<button class="pal-bottone pal-stelle pal-etich' + (stato.pEtich ? " aperto" : "") + '" data-psoloetich="1" aria-pressed="' + !!stato.pEtich +
+      '" aria-label="Solo le partite con un filtro">' + icona("etichetta") + "</button>" +
       '<button class="pal-bottone' + (stato.pPannello ? " aperto" : "") + '" data-ppannello="1" aria-expanded="' + stato.pPannello + '">' +
       "Filtri" + '<span class="pal-conta" data-agg="conta">' + (accesi.length ? accesi.length : "") + "</span>" +
       icona(stato.pPannello ? "su" : "giu") + "</button></div>";
@@ -2762,7 +2767,7 @@
   function vistaPalinsesto() {
     // v33.9 (richiesta dell'utente): con un criterio sullo storico anche le partite di oggi e domani senza Pinnacle
     var conPin = stato.pal.partite || [];
-    var tutte = stoCriteri().length && (stato.pal.senza_pinnacle || []).length ? conPin.concat(stato.pal.senza_pinnacle)
+    var tutte = (stoCriteri().length || stato.pEtich) && (stato.pal.senza_pinnacle || []).length ? conPin.concat(stato.pal.senza_pinnacle)
       .sort(function (a, b) { return data(a.inizio) - data(b.inizio); }) : conPin;
     var giorni = [];
     tutte.forEach(function (m) {
@@ -2773,11 +2778,15 @@
       stato.pGiorno = giorni.length ? giorni[0] : "tutti";
     }
     var cerca = senzaAccenti(stato.pCerca).trim(), pref = preferiti();
+    var etichette = {};   // v34.2: i nomi dei filtri di ogni partita, calcolati una volta per disegno
+    function etichetteDi(m) { if (!etichette.hasOwnProperty(m.id)) etichette[m.id] = filtriDellaPartita(m); return etichette[m.id]; }
     var delGiorno = tutte.filter(function (m) {
+      if (stato.pEtich && !etichetteDi(m).length) return false;   // v34.2: in tutti i giorni
       // v30.6: con la stella accesa solo le preferite, in tutti i giorni
       if (stato.pPref) return !!pref[m.id] && (!cerca || senzaAccenti(m.casa + " " + m.fuori + " " + m.campionato).indexOf(cerca) >= 0);
       // v28.3: con la ricerca si guarda in tutti i giorni
       if (cerca) return senzaAccenti(m.casa + " " + m.fuori + " " + m.campionato).indexOf(cerca) >= 0;
+      if (stato.pEtich) return true;
       return stato.pGiorno === "tutti" || chiaveGiorno(data(m.inizio)) === stato.pGiorno;
     });
     var conteggio = {};
@@ -2806,6 +2815,7 @@
         if (r && x.m.senza_pin) senzaPin++;
         return !!r;
       });
+    if (stato.pEtich && !criteri.length) senzaPin = filtrate.filter(function (x) { return x.m.senza_pin; }).length;   // v34.2
     var ordinato = stato.pOrdine !== "ora";
     function chiaveOrdine(x) {
       var p = x.m.pin;
@@ -2858,6 +2868,10 @@
     if (criteri.length && !stato.sto) {
       html += '<div class="vuoto piccolo">' + (stato.stoStato === "fatto" ? "Storico non disponibile: i criteri sullo storico non si possono usare adesso." :
         "Carico lo storico delle squadre…") + "</div>";
+    } else if (!filtrate.length && stato.pEtich) {
+      html += '<div class="vuoto"><h3>' + (stato.sto ? "Nessuna partita con un filtro" : "Carico lo storico…") + "</h3>" +
+              (stato.sto ? "Nessuna partita entra adesso nei filtri pronti o salvati." : "") +
+              '<br><button data-psoloetich="1">Mostra tutte le partite</button></div>';
     } else if (!filtrate.length && stato.pPref) {
       html += '<div class="vuoto"><h3>Nessuna preferita</h3>Tocca la stellina ☆ accanto a una partita per metterla nei preferiti.' +
               '<br><button data-psolopref="1">Mostra tutte le partite</button></div>';
@@ -2884,7 +2898,7 @@
           }
         }
         var max = Math.max(p["1"], p["X"], p["2"]);
-        var sotto, nomiF = filtriDellaPartita(m);
+        var sotto, nomiF = etichetteDi(m);
         if (filtro) {
           sotto = x.scelti.slice(0, 3).map(function (e) {
             return '<span class="pal-esito"><b>' + esc(nomeEsito(e)) + "</b> " + pct(e.p) + " · " +
@@ -4089,6 +4103,9 @@
       preferitoCambia(el.getAttribute("data-pref")); ridisegnaFermo(); return;
     }
     if (el.hasAttribute("data-psolopref")) { stato.pPref = !stato.pPref; ridisegnaFermo(); return; }
+    if (el.hasAttribute("data-psoloetich")) {   // v34.2: si riparte dalla prima partita in corso
+      stato.pEtich = !stato.pEtich; stato.palScorri = true; window.scrollTo(0, 0); disegna(); return;
+    }
     if (el.hasAttribute("data-giorno")) { stato.giorno = el.getAttribute("data-giorno"); disegna(); }
     else if (el.hasAttribute("data-lega")) { stato.lega = el.getAttribute("data-lega"); disegna(); }
     else if (el.hasAttribute("data-gol-scheda")) { stato.golScheda = el.getAttribute("data-gol-scheda"); disegna(); }
