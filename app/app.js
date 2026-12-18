@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "35.2";
+  var VERSIONE_APP = "35.3";
 
   var stato = {
     dati: null,
@@ -2369,6 +2369,7 @@
   function sto(chi, cosa, val, n) { return { chi: chi, cosa: cosa, op: "min", val: val, n: n }; }
   function stoMax(chi, cosa, val, n) { return { chi: chi, cosa: cosa, op: "max", val: val, n: n }; }
   function qmax(k, nome, val) { return { k: k, nome: nome, op: "max", val: val }; }
+  function qmin(k, nome, val) { return { k: k, nome: nome, op: "min", val: val }; }   // v35.3
   var FILTRI_PRONTI = [
     // v33.4 (scelta dell'utente): tolti i tre filtri pronti della v32.1 (casa gol, ospite gol, over 0,5 su 0-0)
     // v33.0 (richiesta dell'utente): il suo filtro per il gol dal 76' più il filtro A dell'analisi del 18/12/2026
@@ -2425,9 +2426,11 @@
     // v35.2 (scelta dell'utente): la stessa giocata per i campionati importanti, con la sola quota di Pinnacle: Over 2,5 fino a
     // 1,50 (pQmax 5 = 1,50 in Q_PASSI), come filtro sul mercato, così entrano solo le partite che hanno quella quota.
     // football-data 2026, campionati maggiori: Over 1,5 2T 60/64% (tutte 47/49%); lo storico delle squadre in più non aiuta
-    { id: "over15_2t_q", nome: "over 1,5 2T quota", f: { pMercato: "k:ou_2.5", pEsito: "Over", pQmax: 5 },
-      nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo), nelle partite con Over 2,5 di Pinnacle fino a 1,50.\n" +
-        "Quota minima: 0-0 o 1 gol → 1,65 · 2 o più gol → 1,80 (pochi dati: quote prudenti)" }
+    // v35.3 (scelta dell'utente): + X di Pinnacle almeno 4,50 (c'è una favorita): 62,7/66,5% contro 60,3/64,1%, ~7 partite su 10
+    { id: "over15_2t_q", nome: "over 1,5 2T quota", f: { pMercato: "k:ou_2.5", pEsito: "Over", pQmax: 5,
+      pQuote: JSON.stringify([qmin("1x2", "X", 4.5)]) },
+      nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo), nelle partite con Over 2,5 di Pinnacle fino a 1,50 e una favorita (X almeno 4,50).\n" +
+        "Quota minima: 0-0 → 1,75 · 1 gol → 1,55 · 2 o più gol → 1,80 (pochi dati: quote prudenti)" }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
