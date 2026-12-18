@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "33.4";
+  var VERSIONE_APP = "33.5";
 
   var stato = {
     dati: null,
@@ -2317,6 +2317,7 @@
   }
   // v32.1 (scelta dell'utente): al posto dei 7 filtri pronti di prima, i tre provati sull'archivio per i gol in ritardo
   function sto(chi, cosa, val, n) { return { chi: chi, cosa: cosa, op: "min", val: val, n: n }; }
+  function stoMax(chi, cosa, val, n) { return { chi: chi, cosa: cosa, op: "max", val: val, n: n }; }
   function qmax(k, nome, val) { return { k: k, nome: nome, op: "max", val: val }; }
   var FILTRI_PRONTI = [
     // v33.4 (scelta dell'utente): tolti i tre filtri pronti della v32.1 (casa gol, ospite gol, over 0,5 su 0-0)
@@ -2340,7 +2341,18 @@
       nota: "Over 0,5 1° tempo: 82% prima del via (quota giusta 1,22).\nSe è ancora 0-0, gioca solo con la quota almeno:\n" +
         "• al 5': 1,26\n• all'8': 1,30\n• al 10': 1,34\n• al 12': 1,37\n• al 15': 1,43\n• al 20': 1,58\n" +
         "Attenzione: nelle partite così il bookmaker dal vivo paga di solito circa 1,27 al 10', sotto il giusto. " +
-        "Gioca solo quando trovi la quota minima; sotto in media si perde." }
+        "Gioca solo quando trovi la quota minima; sotto in media si perde." },
+    // v33.5 (scelta dell'utente): pareggio finale dal vivo; analisi del 18/12/2026. Storico (233.000 partite): 0-0 al 75' 70-71%;
+    // quota X di Pinnacle ≤3,20 (9.200 partite 2026 dei campionati maggiori): 0-0 al 75' 76/64%. Insieme non giudicabile (poche
+    // partite): quote minime prudenti, dal semestre peggiore con la sola quota
+    { id: "pareggio", nome: "pareggio", f: {
+      pQuote: JSON.stringify([qmax("1x2", "X", 3.2)]),
+      pSto: JSON.stringify([stoMax("ct", "mt", 2, 10), stoMax("ot", "mt", 2, 10)]) },
+      nota: "X finale, da giocare dal vivo con la partita in parità (prima della partita esce solo il 30-35%: lì non conviene).\n" +
+        "Gioca X solo con la quota almeno:\n• 0-0 al 70': 1,76 · al 75': 1,56 · all'80': 1,36\n" +
+        "• pari con gol (1-1, 2-2…) al 70': 1,79 · al 75': 1,69 · all'80': 1,58\n" +
+        "Se una squadra è avanti di un gol, l'X esce meno di 1 volta su 5: non giocarlo.\n" +
+        "Filtro meno provato degli altri (la quota Pinnacle c'era solo per i campionati maggiori): tieni il conto di come va." }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
