@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "34.5";
+  var VERSIONE_APP = "34.6";
 
   var stato = {
     dati: null,
@@ -4337,10 +4337,12 @@
   }
 
   // aggiornamento: quando si riapre l'app e ogni cinque minuti
-  // v34.1 (richiesta dell'utente): riaprendo l'app il Palinsesto torna alla prima partita in corso
+  // v34.1 (richiesta dell'utente): riaprendo l'app il Palinsesto torna alla prima partita in corso; v34.6 (richiesta
+  // dell'utente): solo se l'app è rimasta in secondo piano più di un'ora, altrimenti si resta dove si era
+  var nascostaDa = 0;
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState !== "visible") return;
-    stato.palScorri = true;
+    if (document.visibilityState !== "visible") { nascostaDa = Date.now(); return; }
+    if (nascostaDa && Date.now() - nascostaDa > 60 * 60000) stato.palScorri = true;
     carica(true);
   });
   setInterval(function () { if (document.visibilityState === "visible") carica(); }, 5 * 60 * 1000);
