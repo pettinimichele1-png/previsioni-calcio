@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "35.1";
+  var VERSIONE_APP = "35.2";
 
   var stato = {
     dati: null,
@@ -2421,7 +2421,13 @@
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("cl", "mt", 3.8, 10)]) },   // v35.0: 3,8 invece di 4,0
       nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo).\nQuota minima, con l'Over della partita intera da giocare:\n" +
-        "0-0 → Over 1,5: 2,06 · 1-0 o 0-1 → Over 2,5: 1,68 · 1-1 → Over 3,5: 1,71 · 2-0 o 0-2 → Over 3,5: 1,58 · 3 o più gol → Over (gol fatti + 1,5): 1,46" }   // v34.5
+        "0-0 → Over 1,5: 2,06 · 1-0 o 0-1 → Over 2,5: 1,68 · 1-1 → Over 3,5: 1,71 · 2-0 o 0-2 → Over 3,5: 1,58 · 3 o più gol → Over (gol fatti + 1,5): 1,46" },   // v34.5
+    // v35.2 (scelta dell'utente): la stessa giocata per i campionati importanti, con la sola quota di Pinnacle: Over 2,5 fino a
+    // 1,50 (pQmax 5 = 1,50 in Q_PASSI), come filtro sul mercato, così entrano solo le partite che hanno quella quota.
+    // football-data 2026, campionati maggiori: Over 1,5 2T 60/64% (tutte 47/49%); lo storico delle squadre in più non aiuta
+    { id: "over15_2t_q", nome: "over 1,5 2T quota", f: { pMercato: "k:ou_2.5", pEsito: "Over", pQmax: 5 },
+      nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo), nelle partite con Over 2,5 di Pinnacle fino a 1,50.\n" +
+        "Quota minima: 0-0 o 1 gol → 1,65 · 2 o più gol → 1,80 (pochi dati: quote prudenti)" }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
