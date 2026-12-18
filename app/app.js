@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "34.7";
+  var VERSIONE_APP = "34.8";
 
   var stato = {
     dati: null,
@@ -2084,7 +2084,8 @@
         chip + '</span></span><span class="sto-ris"><b>' + r + "</b></span></div>";
     }).join("") + "</div>" : '<p class="testo fioco">Ancora nessuna partita iniziata.</p>') +
       '<p class="nota">✓ la giocata del filtro è uscita, ✗ no; senza segno: la situazione non c\'è stata (per esempio non era 0-0 al 10\' ' +
-      "o pari al 75') o mancano i minuti dei gol. Si aggiorna a ogni giro del palinsesto; i minuti dei gol arrivano di solito il mattino dopo.</p>";
+      "o pari al 75') o mancano i minuti dei gol. Si aggiorna a ogni giro del palinsesto; i minuti dei gol arrivano di solito il mattino dopo.</p>" +
+      '<p class="nota-piccola">App versione ' + VERSIONE_APP + "</p>";
     return html;
   }
 
@@ -2645,6 +2646,10 @@
       var opEsiti = [["tutti", "Tutti gli esiti"]].concat(esitiDelMercato().map(function (x) { return [x, x]; }));
       pannello = '<div class="pal-pannello"><div class="pal-scorre">' +
         '<div class="pal-barre-titolo">Filtri pronti e salvati</div><div class="pal-pronti" data-agg="pronti">' + rigaPronti() + "</div>" +
+        // v34.8: la verifica dei filtri (Risultati non è nella barra in basso)
+        '<a class="link-gol carta pal-verifica" href="#/filtri"><span><b>Come stanno andando i filtri</b><small>Partite entrate nei filtri ' +
+        "pronti e quante volte la giocata è uscita</small></span>" + icona("destra", "freccia") + "</a>" +
+        '<p class="pal-spiega">App versione ' + VERSIONE_APP + "</p>" +
         '<div class="tendine">' +
         tendina("pMercato", "Mercato", opMerc) + tendina("pEsito", "Esito", opEsiti) +
         tendina("pOra", "Orario", P_ORE) + tendina("pOrdine", "Ordine", P_ORDINI) +
@@ -3994,6 +3999,7 @@
     if (h === "#/valore" || h === "#/mie" || h === "#/nuova" || h.indexOf("#/nuova/") === 0) h = sostituisci("#/");
     else if (h === "#/esatti") { stato.scheda = "esatti"; h = sostituisci("#/giocate"); }
     else if (h === "#/verifica") { stato.risultati = "modello"; h = sostituisci("#/risultati"); }
+    else if (h === "#/filtri") { stato.risultati = "filtri"; h = sostituisci("#/risultati"); }   // v34.8
 
     var vista = "partite", html;
     // v29.5: la partita del Palinsesto aperta da Value bet, Movimenti o Oggi torna indietro lì
