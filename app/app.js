@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "33.2";
+  var VERSIONE_APP = "33.3";
 
   var stato = {
     dati: null,
@@ -2341,7 +2341,14 @@
     { id: "gol30", nome: "gol 30'", f: { pSto: JSON.stringify([sto("ct", "mt", 4.1, 10), sto("ot", "mt", 4, 10)]) },
       nota: "Gol fra il 31' e la fine del 1° tempo: 53% (quota giusta 1,89).\nAl 30' gioca «almeno un altro gol nel 1° tempo» solo con la quota almeno:\n" +
         "• avanti di 2 o più: 1,78\n• avanti di 1: 1,82\n• pari con gol (1-1, 2-2…): 1,90\n" +
-        "• 0-0: 2,15 (esce solo il 47%: di solito meglio saltare)\nAl 35' si scende di circa 10 punti. Sotto queste quote in media si perde." }
+        "• 0-0: 2,15 (esce solo il 47%: di solito meglio saltare)\nAl 35' si scende di circa 10 punti. Sotto queste quote in media si perde." },
+    // v33.3 (scelta dell'utente): Over 0,5 1° tempo sullo 0-0; analisi del 18/12/2026 (0-0 al 10': 2026 74,8% su 2.740, 2025 76,2%,
+    // base 62%); quote minime dall'anno peggiore. Le quote live dell'archivio (22/11-4/12) pagavano in media ~1,27: di rado sopra
+    { id: "over05_1t", nome: "over 0,5 1T", f: { pSto: JSON.stringify([sto("ct", "mt", 3.8, 10), sto("ot", "mt", 3.8, 10)]) },
+      nota: "Over 0,5 1° tempo: 82% prima del via (quota giusta 1,22).\nSe è ancora 0-0, gioca solo con la quota almeno:\n" +
+        "• al 5': 1,26\n• all'8': 1,30\n• al 10': 1,34\n• al 12': 1,37\n• al 15': 1,43\n• al 20': 1,58\n" +
+        "Attenzione: nelle partite così il bookmaker dal vivo paga di solito circa 1,27 al 10', sotto il giusto. " +
+        "Gioca solo quando trovi la quota minima; sotto in media si perde." }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
