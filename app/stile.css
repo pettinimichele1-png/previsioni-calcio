@@ -551,6 +551,8 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 .pal-conta { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--testo); color: var(--fondo); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
 .pal-attivi { display: flex; flex-wrap: wrap; gap: 5px; }
 .pal-attivi:empty { display: none; }
+/* v33.0: a pannello aperto i criteri accesi scorrono dentro di sé, se no con tanti criteri la cima del pannello esce dallo schermo */
+.pal-pannello + .pal-attivi { max-height: 22vh; max-height: 22dvh; overflow-y: auto; overscroll-behavior: contain; }
 .pal-chip { min-height: 28px; max-width: 100%; padding: 4px 10px; line-height: 1.3; text-align: left; border-radius: 14px; border: 1px solid var(--grigio-forte); background: var(--carta); color: var(--testo); font: 700 12px var(--corpo); cursor: pointer; }
 .pal-chip span { color: var(--testo3); font-size: 14px; margin-left: 2px; }
 /* v28.5: il pannello scorre dentro di sé; "Azzera tutto" e "Fatto" restano sempre visibili sotto */
@@ -618,6 +620,7 @@ a.segmento { display: flex; align-items: center; justify-content: center; text-d
 /* Palinsesto (v28.9): filtri pronti e salvati */
 .pal-pronti { display: flex; flex-wrap: wrap; gap: 6px; }
 .pal-pronti .chip { height: 32px; padding: 0 11px; font-size: 12px; }
+.pal-nota-pronto { flex-basis: 100%; margin-top: 2px; white-space: pre-line; }
 .pal-salvato { display: inline-flex; align-items: stretch; height: 32px; border-radius: 16px; border: 1px solid var(--bordo); background: var(--carta2); overflow: hidden; }
 .pal-salvato button { border: 0; background: none; color: var(--testo); font: 700 12px var(--corpo); padding: 0 6px 0 11px; cursor: pointer; }
 .pal-salvato .pal-elimina { padding: 0 10px 0 4px; color: var(--testo3); font-size: 15px; }

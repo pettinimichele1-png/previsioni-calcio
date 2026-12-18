@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "32.9";
+  var VERSIONE_APP = "33.0";
 
   var stato = {
     dati: null,
@@ -2327,7 +2327,15 @@
       pSto: JSON.stringify([sto("of", "mf", 1.8, 5), sto("cc", "ms", 1.2, 5)]) } },
     { id: "over05_00", nome: "over 0,5 su 0-0", f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.8)]),
-      pSto: JSON.stringify([sto("ct", "o05", 8, 8), sto("ot", "o05", 8, 8), sto("cc", "o15", 4, 5), sto("of", "o15", 4, 5)]) } }
+      pSto: JSON.stringify([sto("ct", "o05", 8, 8), sto("ot", "o05", 8, 8), sto("cc", "o15", 4, 5), sto("of", "o15", 4, 5)]) } },
+    // v33.0 (richiesta dell'utente): il suo filtro per il gol dal 76' più il filtro A dell'analisi del 18/12/2026
+    // (archivio, partite con i minuti dei gol, come lo calcola l'app: 2026 60,5% su 3.315, 2025 59,6% su 1.946)
+    { id: "gol75", nome: "gol 75'", f: {
+      pSto: JSON.stringify([sto("ct", "m2t", 1.5, 8), sto("ot", "m2t", 1.5, 8), sto("ct", "o05", 8, 8), sto("ot", "o05", 8, 8),
+                            sto("ct", "mt", 3.4, 10), sto("ot", "mt", 4, 10)]) },
+      nota: "Gol dal 76' alla fine: 60% (quota giusta 1,66).\nAl 75' gioca «almeno un altro gol» solo con la quota almeno:\n" +
+        "• avanti di 2 o più: 1,60\n• pari con gol (1-1, 2-2…): 1,65\n• avanti di 1: 1,75\n" +
+        "• 0-0: 2,25 (esce solo il 47%: di solito meglio saltare)\nSotto queste quote in media si perde." }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
@@ -2348,6 +2356,9 @@
         '" aria-label="Avvisami quando entrano partite nel filtro ' + esc(x.nome) + '">' + (x.avvisa ? "🔔" : "🔕") + "</button>" +
         '<button class="pal-elimina" data-pelimina="' + esc(x.id) + '" aria-label="Elimina il filtro ' + esc(x.nome) + '">×</button></span>';
     }).join("");
+    FILTRI_PRONTI.forEach(function (x) {   // v33.0: la didascalia del filtro pronto scelto
+      if (x.nota && filtroUguale(x.f)) h += '<p class="pal-spiega pal-nota-pronto">' + esc(x.nota) + "</p>";
+    });
     return h;
   }
   function trovaFiltro(id) {
@@ -2551,6 +2562,13 @@
     var b = schermo.querySelector(".pal-barra"), sp = schermo.querySelector(".pal-spazio");
     if (!b || !sp) return 0;
     var pan = b.querySelector(".pal-pannello");
+    // v33.0: con tanti criteri accesi il pannello usciva dallo schermo in alto: la parte che scorre si accorcia
+    var sc = b.querySelector(".pal-scorre");
+    if (sc) {
+      sc.style.maxHeight = "";
+      var cima = (parseFloat(getComputedStyle(document.body).paddingTop) || 0) + 8, fuori = cima - b.getBoundingClientRect().top;
+      if (fuori > 0) sc.style.maxHeight = Math.max(160, sc.offsetHeight - fuori) + "px";
+    }
     var h = b.offsetHeight - (pan ? pan.offsetHeight : 0);
     sp.style.height = h + "px";
     return 0;
