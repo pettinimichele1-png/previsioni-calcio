@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "34.2";
+  var VERSIONE_APP = "34.3";
 
   var stato = {
     dati: null,
@@ -2362,7 +2362,14 @@
     { id: "gol", nome: "gol", f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("cl", "mt", 3.9, 10), sto("ot", "mt", 3.1, 5)]) },
-      nota: "Gol (segnano tutte e due) prima della partita: quota minima 1,61.\nAll'intervallo, se ha segnato una squadra sola: 1-0 → 2,00 · 0-1 → 1,87" }
+      nota: "Gol (segnano tutte e due) prima della partita: quota minima 1,61.\nAll'intervallo, se ha segnato una squadra sola: 1-0 → 2,00 · 0-1 → 1,87" },
+    // v34.3 (scelta dell'utente): Over 1,5 1° tempo; analisi del 18/12/2026 (archivio, 2025→2026): 54,4/55,4% (base 35/36%);
+    // dal vivo con 1 gol al 15'/20'/25'/30' un altro nel 1T 75/69/62/53% (anno peggiore). Over 2,5 Pinnacle ≤1,60 (scelta
+    // dell'utente al posto di 1,50): da solo Over 1,5 1T 47/46% contro 36/37% (football-data 2026, campionati maggiori)
+    { id: "over15_1t", nome: "over 1,5 1T", f: {
+      pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
+      pSto: JSON.stringify([sto("cl", "mt", 4, 10), sto("ot", "mt", 2.5, 5)]) },
+      nota: "Over 1,5 1° tempo. Prima del via: quota minima 1,84.\nDal vivo, con 1 gol già fatto, un altro nel 1° tempo. Quota minima: 15' → 1,33 · 20' → 1,45 · 25' → 1,62 · 30' → 1,90\nSullo 0-0 meglio aspettare il primo gol (al 10' servono quote da 2,40)." }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
