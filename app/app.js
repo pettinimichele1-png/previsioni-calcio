@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "34.0";
+  var VERSIONE_APP = "34.1";
 
   var stato = {
     dati: null,
@@ -3996,7 +3996,16 @@
     return scorso;
   }
   function ridisegnaFermo() {
-    var y = window.scrollY; if (!disegna()) window.scrollTo(0, y);
+    // v34.1: nel Palinsesto si resta sulla stessa partita anche se sopra cambiano le righe (etichette dei filtri arrivate
+    // dopo, partite nuove o finite)
+    var y = window.scrollY, ancora = null, alto = 0, carte = schermo.querySelectorAll("a.partita[href]");
+    for (var i = 0; i < carte.length && y > 0; i++) {
+      var t = carte[i].getBoundingClientRect().top;
+      if (t >= 0) { ancora = carte[i].getAttribute("href"); alto = t; break; }
+    }
+    if (disegna()) return;
+    var nuova = ancora ? schermo.querySelector('a.partita[href="' + ancora + '"]') : null;
+    window.scrollTo(0, nuova ? Math.max(0, nuova.getBoundingClientRect().top + window.scrollY - alto) : y);
   }
   // v28.3: la ricerca riscrive solo l'elenco, così la tastiera resta aperta
   function aggiornaPalinsesto() {
@@ -4261,11 +4270,17 @@
       })
       .catch(function () {});
   }
-  function caricaPalinsesto() {
+  function caricaPalinsesto(apertura) {
     var lista = [caricaJson("palinsesto.json", "pal"), caricaJson("valuebet.json", "vb")];   // v29.9: niente movimenti.json
     // v28.4: andamento e registro si scaricano solo quando servono, poi si tengono aggiornati
     if (stato.and) lista.push(caricaJson("andamento.json", "and"));
-    if (stato.sto) lista.push(caricaJson("storico.json", "sto"));
+    // v34.1 (richiesta dell'utente): lo storico, che serve alle etichette dei filtri sotto le partite, si riscarica a ogni
+    // apertura dell'app (e ogni mezz'ora se resta aperta), per conto suo: il palinsesto non lo aspetta
+    if (apertura || !stato.stoOra || Date.now() - stato.stoOra > 30 * 60000) {
+      stato.stoOra = Date.now();
+      if (!stato.sto) stato.stoStato = "carica";
+      caricaJson("storico.json", "sto").then(function () { stato.stoStato = "fatto"; ridisegnaFermo(); });
+    }
     if (stato.movReg) lista.push(caricaJson("movimenti_registro.json", "movReg"));
     Promise.all(lista).then(function () {
       stato.palCaricato = true;
@@ -4273,8 +4288,8 @@
     });
   }
 
-  function carica() {
-    caricaPalinsesto();
+  function carica(apertura) {
+    caricaPalinsesto(apertura);
     caricaValore();
     return fetch("app.json?t=" + Date.now(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -4290,8 +4305,11 @@
   }
 
   // aggiornamento: quando si riapre l'app e ogni cinque minuti
+  // v34.1 (richiesta dell'utente): riaprendo l'app il Palinsesto torna alla prima partita in corso
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") carica();
+    if (document.visibilityState !== "visible") return;
+    stato.palScorri = true;
+    carica(true);
   });
   setInterval(function () { if (document.visibilityState === "visible") carica(); }, 5 * 60 * 1000);
   // in Live le partite passano da "all'intervallo adesso" a "analizzate prima"
