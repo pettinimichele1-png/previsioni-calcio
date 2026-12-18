@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "34.6";
+  var VERSIONE_APP = "34.7";
 
   var stato = {
     dati: null,
@@ -2041,8 +2041,51 @@
 
   // v22.3: tolta "Sulla carta" (la prova delle giocate di valore): resta il modello
   function vistaRisultati() {
-    return testa("Risultati", "Come sta andando il nostro modello") + avvisoFuoriLinea() + '<div class="corpo">' +
-      corpoModello() + "</div>";
+    // v34.7 (richiesta dell'utente): accanto al modello la verifica dei filtri pronti (verifica_filtri.json, da
+    // ~/archivio_quote/traccia_filtri.py)
+    var filtri = stato.risultati === "filtri";
+    var schede = '<div class="riga-chip">' + [["modello", "Il modello"], ["filtri", "Filtri"]].map(function (x) {
+      var on = (x[0] === "filtri") === filtri;
+      return '<button class="chip' + (on ? " attivo" : "") + '" data-risultati="' + x[0] + '" aria-pressed="' + on + '">' + x[1] + "</button>";
+    }).join("") + "</div>";
+    return testa("Risultati", filtri ? "Come vanno i filtri pronti" : "Come sta andando il nostro modello") + avvisoFuoriLinea() + schede +
+      '<div class="corpo">' + (filtri ? corpoVerificaFiltri() : corpoModello()) + "</div>";
+  }
+  function corpoVerificaFiltri() {
+    if (!stato.verF) {
+      if (!stato.verFStato) {
+        stato.verFStato = "carica";
+        caricaJson("verifica_filtri.json", "verF").then(function () { stato.verFStato = "fatto"; ridisegnaFermo(); });
+      }
+      return '<p class="testo fioco">' + (stato.verFStato === "fatto" ? "Verifica dei filtri non disponibile." : "Carico la verifica…") + "</p>";
+    }
+    var v = stato.verF, nomi = v.nomi || {};
+    var html = '<p class="testo fioco">Dal ' + esc(dataBreve(data(v.dal))) + ": le partite che al calcio d'inizio avevano l'etichetta " +
+      "di un filtro pronto. <b>Uscita</b> = quante volte la giocata del filtro è andata; <b>attesa</b> = la percentuale delle analisi " +
+      "sull'archivio. Con meno di 100 casi i numeri ballano molto.</p>";
+    (v.filtri || []).forEach(function (f) {
+      var p = f.casi ? Math.round(100 * f.uscite / f.casi) : null;
+      html += '<section class="riquadro carta"><span class="etichetta">' + esc(f.nome) + "</span>" +
+        '<div class="verdetto">' + (p == null ? "–" : p + "%") + ' <small class="fioco">attesa ' + f.atteso + "%</small></div>" +
+        '<p class="testo fioco">' + esc(f.giocata || "") + ": " + f.uscite + " su " + f.casi + (f.casi === 1 ? " caso" : " casi") +
+        (f.partite !== f.casi ? " (" + f.partite + " partite finite)" : "") + (f.in_attesa ? " · " + f.in_attesa + " in attesa del risultato" : "") +
+        (f.casi && f.casi < 100 ? " · pochi dati" : "") + "</p></section>";
+    });
+    var ultime = v.ultime || [];
+    html += '<h2 class="titoletto">Ultime partite</h2>' + (ultime.length ? '<div class="sto-lista">' + ultime.map(function (u) {
+      var d = data(u.inizio), r = u.ft ? u.ft[0] + "-" + u.ft[1] + (u.ht ? " <small>1T " + u.ht[0] + "-" + u.ht[1] + "</small>" : "") :
+        (u.stato === "annullata" ? "annullata" : u.stato === "mancante" ? "senza risultato" : "–");
+      var chip = u.filtri.map(function (k) {
+        var e = u.esiti ? u.esiti[k] : undefined;
+        return '<span class="pal-filtro' + (e === false ? " senza" : "") + '">' + (e === true ? "✓ " : e === false ? "✗ " : "") + esc(nomi[k] || k) + "</span>";
+      }).join(" ");
+      return '<div class="sto-riga"><span class="sto-nome"><b>' + esc(u.partita) + "</b><small>" + esc(dataBreve(d)) + " " + oraDi(d) + " · " +
+        esc(nomeLega(u.campionato).nome) + (u.senza_pin ? " · senza Pinnacle" : "") + '</small><span class="pal-filtri" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">' +
+        chip + '</span></span><span class="sto-ris"><b>' + r + "</b></span></div>";
+    }).join("") + "</div>" : '<p class="testo fioco">Ancora nessuna partita iniziata.</p>') +
+      '<p class="nota">✓ la giocata del filtro è uscita, ✗ no; senza segno: la situazione non c\'è stata (per esempio non era 0-0 al 10\' ' +
+      "o pari al 75') o mancano i minuti dei gol. Si aggiorna a ogni giro del palinsesto; i minuti dei gol arrivano di solito il mattino dopo.</p>";
+    return html;
   }
 
   // ---------------------------------------------------------------
@@ -4306,6 +4349,7 @@
     var lista = [caricaJson("palinsesto.json", "pal"), caricaJson("valuebet.json", "vb")];   // v29.9: niente movimenti.json
     // v28.4: andamento e registro si scaricano solo quando servono, poi si tengono aggiornati
     if (stato.and) lista.push(caricaJson("andamento.json", "and"));
+    if (stato.verF) lista.push(caricaJson("verifica_filtri.json", "verF"));   // v34.7
     // v34.1 (richiesta dell'utente): lo storico, che serve alle etichette dei filtri sotto le partite, si riscarica a ogni
     // apertura dell'app (e ogni mezz'ora se resta aperta), per conto suo: il palinsesto non lo aspetta
     if (apertura || !stato.stoOra || Date.now() - stato.stoOra > 30 * 60000) {
