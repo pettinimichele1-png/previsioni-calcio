@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "33.0";
+  var VERSIONE_APP = "33.1";
 
   var stato = {
     dati: null,
@@ -2529,7 +2529,7 @@
       '<button class="pal-bottone' + (stato.pPannello ? " aperto" : "") + '" data-ppannello="1" aria-expanded="' + stato.pPannello + '">' +
       "Filtri" + '<span class="pal-conta" data-agg="conta">' + (accesi.length ? accesi.length : "") + "</span>" +
       icona(stato.pPannello ? "su" : "giu") + "</button></div>";
-    var chip = '<div class="pal-attivi" data-agg="attivi">' + chipAccesi(accesi) + "</div>";
+    var chip = '<div class="pal-attivi" data-agg="attivi">' + chipAccesi(accesi, filtroScelto()) + "</div>";
     html = html.replace('<div class="pal-riga">', function (x) { return chip + x; });
     if (stato.pPannello) {
       var opEsiti = [["tutti", "Tutti gli esiti"]].concat(esitiDelMercato().map(function (x) { return [x, x]; }));
@@ -2573,7 +2573,17 @@
     sp.style.height = h + "px";
     return 0;
   }
-  function chipAccesi(accesi) {
+  // v33.1 (richiesta dell'utente): se i filtri accesi sono proprio un filtro pronto o salvato, sotto c'è solo il suo nome;
+  // i criteri uno per uno solo quando si sta provando una combinazione nuova
+  function filtroScelto() {
+    if (!filtriAccesi().length) return null;
+    var tutti = FILTRI_PRONTI.concat(filtriSalvati());
+    for (var i = 0; i < tutti.length; i++) if (filtroUguale(tutti[i].f)) return tutti[i];
+    return null;
+  }
+  function chipAccesi(accesi, scelto) {
+    if (scelto) return '<button class="pal-chip" data-ptoglifiltro="1" aria-label="Togli il filtro ' + esc(scelto.nome) + '">Filtro: ' +
+      esc(scelto.nome) + ' <span aria-hidden="true">×</span></button>';
     return accesi.map(function (a) {
       return '<button class="pal-chip" data-ptogli="' + a[0] + '" aria-label="Togli il filtro ' + esc(a[1]) + '">' + esc(a[1]) +
         ' <span aria-hidden="true">×</span></button>';
@@ -4076,6 +4086,11 @@
       }
     }
     else if (el.hasAttribute("data-ppannello")) { stato.pPannello = !stato.pPannello; ridisegnaFermo(); }
+    else if (el.hasAttribute("data-ptoglifiltro")) {   // v33.1: toglie tutto il filtro (giorno e ricerca restano)
+      applicaFiltro({});
+      stato.stoModifica = null; stato.qModifica = null; stato.pCaricato = null;
+      aggiornaPalinsesto();
+    }
     else if (el.hasAttribute("data-ptogli")) { togliFiltro(el.getAttribute("data-ptogli")); aggiornaPalinsesto(); }
     else if (el.hasAttribute("data-tog")) {
       var tk = el.getAttribute("data-tog");
