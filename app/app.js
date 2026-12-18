@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "34.4";
+  var VERSIONE_APP = "34.5";
 
   var stato = {
     dati: null,
@@ -2376,7 +2376,8 @@
     { id: "over15_2t", nome: "over 1,5 2T", f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("cl", "mt", 4, 10)]) },
-      nota: "All'intervallo: almeno 2 gol nel 2° tempo.\nQuota minima: 0-0 → 1,96 · 1 gol → 1,61 · 1-1 → 1,68 · 2-0 o 0-2 → 1,53 · 3 o più gol → 1,45" }
+      nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo).\nQuota minima, con l'Over della partita intera da giocare:\n" +
+        "0-0 → Over 1,5: 1,96 · 1-0 o 0-1 → Over 2,5: 1,61 · 1-1 → Over 3,5: 1,68 · 2-0 o 0-2 → Over 3,5: 1,53 · 3 o più gol → Over (gol fatti + 1,5): 1,45" }   // v34.5
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
