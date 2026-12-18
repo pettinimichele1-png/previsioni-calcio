@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "34.9";
+  var VERSIONE_APP = "35.0";
 
   var stato = {
     dati: null,
@@ -2393,20 +2393,20 @@
     // partite): quote minime prudenti, dal semestre peggiore con la sola quota
     { id: "pareggio", nome: "pareggio", f: {
       pQuote: JSON.stringify([qmax("1x2", "X", 3.2)]),
-      pSto: JSON.stringify([stoMax("ct", "mt", 2, 10), stoMax("ot", "mt", 2, 10), stoMax("cl", "mt", 2.2, 10),   // v33.8: campionato
-                            stoMax("cl", "g76", 33, 10)]) },   // v33.9: campionato con pochi gol dopo il 75'
-      nota: "Dal vivo, con la partita in parità: X finale.\nQuota minima sullo 0-0: 70' → 1,76 · 75' → 1,56 · 80' → 1,36\nQuota minima pari con gol: 70' → 1,79 · 75' → 1,69 · 80' → 1,58\nSe una squadra è avanti di un gol: non giocarlo." },
+      pSto: JSON.stringify([stoMax("ct", "mt", 2, 10), stoMax("ot", "mt", 2, 10), stoMax("cl", "mt", 2.4, 10),   // v33.8: campionato (v35.0: 2,4 invece di 2,2)
+                            stoMax("cl", "g76", 36, 10)]) },   // v35.0: 36% invece di 33% (più partite, −1-2 punti)   // v33.9: campionato con pochi gol dopo il 75'
+      nota: "Dal vivo, con la partita in parità: X finale.\nQuota minima sullo 0-0: 70' → 1,42 · 75' → 1,32 · 80' → 1,24\nQuota minima pari con gol: 70' → 1,54 · 75' → 1,41 · 80' → 1,31\nSe una squadra è avanti di un gol: non giocarlo." },
     // v33.9 (scelta dell'utente): due filtri nuovi dall'analisi del 18/12/2026 (archivio, 204.673 partite, scelto sul 2025 e
     // controllato sul 2026); quota di Pinnacle dalle quote tipo Pinnacle di football-data 2026 (campionati maggiori), da sola:
     // con il campionato non giudicabile (lì i campionati con così pochi o tanti gol quasi non ci sono). Quote minime dall'anno peggiore
     { id: "pochi_gol", nome: "pochi gol", f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Under 2,5", 1.8)]),
-      pSto: JSON.stringify([stoMax("cl", "mt", 1.9, 10)]) },
-      nota: "NoGol prima della partita: quota minima 1,61.\nDal vivo, «nessun altro gol» fino alla fine. Quota minima:\n0-0: 60' → 1,75 · 65' → 1,59 · 70' → 1,48\n1-0, 0-1 o 1-1 al 70' → 1,85" },
+      pSto: JSON.stringify([stoMax("cl", "mt", 2, 10)]) },   // v35.0: 2,0 invece di 1,9
+      nota: "NoGol prima della partita: quota minima 1,66.\nDal vivo, «nessun altro gol» fino alla fine. Quota minima:\n0-0: 60' → 1,83 · 65' → 1,65 · 70' → 1,53\n1-0, 0-1 o 1-1 al 70' → 1,86" },
     { id: "gol", nome: "gol", f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
-      pSto: JSON.stringify([sto("cl", "mt", 3.9, 10), sto("ot", "mt", 3.1, 5)]) },
-      nota: "Gol (segnano tutte e due) prima della partita: quota minima 1,61.\nAll'intervallo, se ha segnato una squadra sola: 1-0 → 2,00 · 0-1 → 1,87" },
+      pSto: JSON.stringify([sto("cl", "mt", 3.7, 10), sto("ot", "mt", 3.1, 5)]) },   // v35.0: 3,7 invece di 3,9
+      nota: "Gol (segnano tutte e due) prima della partita: quota minima 1,61.\nAll'intervallo, se ha segnato una squadra sola: 1-0 → 1,97 · 0-1 → 1,83" },
     // v34.3 (scelta dell'utente): Over 1,5 1° tempo; analisi del 18/12/2026 (archivio, 2025→2026): 54,4/55,4% (base 35/36%);
     // dal vivo con 1 gol al 15'/20'/25'/30' un altro nel 1T 75/69/62/53% (anno peggiore). Over 2,5 Pinnacle ≤1,60 (scelta
     // dell'utente al posto di 1,50): da solo Over 1,5 1T 47/46% contro 36/37% (football-data 2026, campionati maggiori)
@@ -2419,9 +2419,9 @@
     // dall'anno peggiore. Over 2,5 Pinnacle ≤1,60 da solo: 57/60% contro 47/49% (football-data 2026, campionati maggiori)
     { id: "over15_2t", nome: "over 1,5 2T", f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
-      pSto: JSON.stringify([sto("cl", "mt", 4, 10)]) },
+      pSto: JSON.stringify([sto("cl", "mt", 3.8, 10)]) },   // v35.0: 3,8 invece di 4,0
       nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo).\nQuota minima, con l'Over della partita intera da giocare:\n" +
-        "0-0 → Over 1,5: 1,96 · 1-0 o 0-1 → Over 2,5: 1,61 · 1-1 → Over 3,5: 1,68 · 2-0 o 0-2 → Over 3,5: 1,53 · 3 o più gol → Over (gol fatti + 1,5): 1,45" }   // v34.5
+        "0-0 → Over 1,5: 2,06 · 1-0 o 0-1 → Over 2,5: 1,68 · 1-1 → Over 3,5: 1,71 · 2-0 o 0-2 → Over 3,5: 1,58 · 3 o più gol → Over (gol fatti + 1,5): 1,46" }   // v34.5
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
