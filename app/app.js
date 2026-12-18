@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "34.8";
+  var VERSIONE_APP = "34.9";
 
   var stato = {
     dati: null,
@@ -2646,10 +2646,7 @@
       var opEsiti = [["tutti", "Tutti gli esiti"]].concat(esitiDelMercato().map(function (x) { return [x, x]; }));
       pannello = '<div class="pal-pannello"><div class="pal-scorre">' +
         '<div class="pal-barre-titolo">Filtri pronti e salvati</div><div class="pal-pronti" data-agg="pronti">' + rigaPronti() + "</div>" +
-        // v34.8: la verifica dei filtri (Risultati non è nella barra in basso)
-        '<a class="link-gol carta pal-verifica" href="#/filtri"><span><b>Come stanno andando i filtri</b><small>Partite entrate nei filtri ' +
-        "pronti e quante volte la giocata è uscita</small></span>" + icona("destra", "freccia") + "</a>" +
-        '<p class="pal-spiega">App versione ' + VERSIONE_APP + "</p>" +
+        // v34.9: la verifica dei filtri è nella barra in basso ("Verifica"), non più qui (scelta dell'utente)
         '<div class="tendine">' +
         tendina("pMercato", "Mercato", opMerc) + tendina("pEsito", "Esito", opEsiti) +
         tendina("pOra", "Orario", P_ORE) + tendina("pOrdine", "Ordine", P_ORDINI) +
