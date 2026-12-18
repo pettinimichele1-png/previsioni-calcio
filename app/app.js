@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "33.3";
+  var VERSIONE_APP = "33.4";
 
   var stato = {
     dati: null,
@@ -2319,15 +2319,7 @@
   function sto(chi, cosa, val, n) { return { chi: chi, cosa: cosa, op: "min", val: val, n: n }; }
   function qmax(k, nome, val) { return { k: k, nome: nome, op: "max", val: val }; }
   var FILTRI_PRONTI = [
-    { id: "casa_gol", nome: "casa gol 0-0 max25'65'", f: {
-      pQuote: JSON.stringify([qmax("1x2", "1", 1.35), qmax("ou_2.5", "Over 2,5", 1.65)]),
-      pSto: JSON.stringify([sto("cc", "mf", 2, 5), sto("of", "ms", 1.4, 5)]) } },
-    { id: "ospite_gol", nome: "ospite gol 0-0 max25'65'", f: {
-      pQuote: JSON.stringify([qmax("1x2", "2", 1.45), qmax("ou_2.5", "Over 2,5", 1.7)]),
-      pSto: JSON.stringify([sto("of", "mf", 1.8, 5), sto("cc", "ms", 1.2, 5)]) } },
-    { id: "over05_00", nome: "over 0,5 su 0-0", f: {
-      pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.8)]),
-      pSto: JSON.stringify([sto("ct", "o05", 8, 8), sto("ot", "o05", 8, 8), sto("cc", "o15", 4, 5), sto("of", "o15", 4, 5)]) } },
+    // v33.4 (scelta dell'utente): tolti i tre filtri pronti della v32.1 (casa gol, ospite gol, over 0,5 su 0-0)
     // v33.0 (richiesta dell'utente): il suo filtro per il gol dal 76' più il filtro A dell'analisi del 18/12/2026
     // (archivio, partite con i minuti dei gol, come lo calcola l'app: 2026 60,5% su 3.315, 2025 59,6% su 1.946)
     { id: "gol75", nome: "gol 75'", f: {
