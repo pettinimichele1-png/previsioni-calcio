@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "35.7";
+  var VERSIONE_APP = "35.8";
 
   var stato = {
     dati: null,
@@ -2460,8 +2460,10 @@
     // v35.4 (scelta dell'utente, dopo il 19/12: femminili 0 su 3, coppa 0 su 1): senza femminili e coppe, mai provate
     { id: "over15_2t_q", nome: "over 1,5 2T quota", f: { pMercato: "k:ou_2.5", pEsito: "Over", pQmax: 5, pMaschili: 1,
       pQuote: JSON.stringify([qmin("1x2", "X", 4.5)]) },
-      nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo), nelle partite con Over 2,5 di Pinnacle fino a 1,50 e una favorita (X almeno 4,50). Senza femminili e coppe.\n" +
-        "Quota minima: 0-0 → 1,75 · 1 gol → 1,55 · 2 o più gol → 1,80 (pochi dati: quote prudenti)" }
+      nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo), nelle partite con Over 2,5 di Pinnacle fino a 1,50 e una favorita (X almeno 4,50). Senza femminili e coppe.\nQuota minima, con l'Over della partita intera da giocare:\n" +
+        // v35.8 (richiesta dell'utente): Betfair chiusura + football-data 2020-24 e football-data 2026, ~1.700 partite; periodo peggiore:
+        // 0-0 61,8/65,3% · 1 gol 55,2/66,0 · 1-1 59,5/67,6 · 2-0 61,4/59,8 · 3+ 63,2/59,6 (prima 1,75 / 1,55 / 1,80)
+        "0-0 → Over 1,5: 1,62 · 1-0 o 0-1 → Over 2,5: 1,81 · 1-1 → Over 3,5: 1,68 · 2-0 o 0-2 → Over 3,5: 1,67 · 3 o più gol → Over (gol fatti + 1,5): 1,68" }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
