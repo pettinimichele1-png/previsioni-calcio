@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "35.6";
+  var VERSIONE_APP = "35.7";
 
   var stato = {
     dati: null,
@@ -2440,7 +2440,9 @@
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("cl", "mt", 3.8, 10)]) },   // v35.0: 3,8 invece di 4,0
       nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo).\nQuota minima, con l'Over della partita intera da giocare:\n" +
-        "0-0 → Over 1,5: 2,06 · 1-0 o 0-1 → Over 2,5: 1,68 · 1-1 → Over 3,5: 1,71 · 2-0 o 0-2 → Over 3,5: 1,58 · 3 o più gol → Over (gol fatti + 1,5): 1,46" },   // v34.5
+        // v35.7 (richiesta dell'utente): quote minime ricalcolate col filtro di adesso (campionato ≥3,8), anno peggiore fra 2025 e
+        // 2026: 0-0 56,8/58,8% · 1 gol 62,6/61,1 · 1-1 60,9/61,7 · 2-0 67,1/65,6 · 3+ 70,2/71,4 (prima 2,06/1,68/1,71/1,58/1,46)
+        "0-0 → Over 1,5: 1,76 · 1-0 o 0-1 → Over 2,5: 1,64 · 1-1 → Over 3,5: 1,64 · 2-0 o 0-2 → Over 3,5: 1,52 · 3 o più gol → Over (gol fatti + 1,5): 1,42" },   // v34.5
     // v35.6 (scelta dell'utente): over 1,5 2T con in più casa e ospite da tanti gol (tutte, gol totali ≥4,0 nelle ultime 10).
     // Archivio, scelto sul 2025 e controllato sul 2026: 69,4/69,2% contro 64,1/64,3% (2.516 partite nel 2026, ~7 al giorno);
     // all'intervallo 0-0 65,1/63,5 · 1 gol 67,5/67,1 · 2 gol 68,2/69,4 · 3+ 73,5/73,1. Quote minime dall'anno peggiore
@@ -2449,7 +2451,8 @@
       pSto: JSON.stringify([sto("cl", "mt", 3.8, 10), sto("ct", "mt", 4, 10), sto("ot", "mt", 4, 10)]) },
       nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo), con campionato e squadre da tanti gol (esce 7 volte su 10).\n" +
         "Quota minima, con l'Over della partita intera da giocare:\n" +
-        "0-0 → Over 1,5: 1,57 · 1-0 o 0-1 → Over 2,5: 1,49 · 1-1 o 2-0 → Over 3,5: 1,47 · 3 o più gol → Over (gol fatti + 1,5): 1,37" },
+        // v35.7: come l'app (10 partite a squadra), 1-1 e 2-0 separati: 0-0 69,8/64,1 · 1 gol 68,9/66,8 · 1-1 62,7/68,9 · 2-0 73,7/71,3 · 3+ 73,9/72,3
+        "0-0 → Over 1,5: 1,56 · 1-0 o 0-1 → Over 2,5: 1,50 · 1-1 → Over 3,5: 1,59 · 2-0 o 0-2 → Over 3,5: 1,40 · 3 o più gol → Over (gol fatti + 1,5): 1,38" },
     // v35.2 (scelta dell'utente): la stessa giocata per i campionati importanti, con la sola quota di Pinnacle: Over 2,5 fino a
     // 1,50 (pQmax 5 = 1,50 in Q_PASSI), come filtro sul mercato, così entrano solo le partite che hanno quella quota.
     // football-data 2026, campionati maggiori: Over 1,5 2T 60/64% (tutte 47/49%); lo storico delle squadre in più non aiuta
