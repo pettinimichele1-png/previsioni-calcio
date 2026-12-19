@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "35.3";
+  var VERSIONE_APP = "35.4";
 
   var stato = {
     dati: null,
@@ -50,6 +50,7 @@
     pEtich: false,             // palinsesto (v34.2): solo le partite con l'etichetta di almeno un filtro
     pEsito: "tutti",           // palinsesto (v28.7): esito scelto (1, X, Over, Gol...); pMercato può essere anche "k:ou_1.5"
     pSto: "[]",                // palinsesto (v30.2): criteri sullo storico, come testo JSON (così si confrontano e si salvano)
+    pMaschili: 0,              // palinsesto (v35.4): 1 = senza femminili e coppe
     pQuote: "[]",              // palinsesto (v31.8): quote di un mercato qualsiasi ({k, nome, op, val}), come testo JSON
     qNuovo: { sel: "ou_2.5|Over 2,5", op: "max", val: 1.9 },
     stoModifica: null, qModifica: null, pCaricato: null,   // v32.9: criterio che si sta correggendo, filtro salvato caricato   // v31.8: il criterio sulla quota che si sta preparando
@@ -2203,6 +2204,7 @@
     var v = [];
     if (stato.pOra !== "tutte") v.push(["pOra", nomeFasciaOra(stato.pOra)]);
     legheScelte().forEach(function (l, i) { v.push(["pLega:" + i, nomeLega(l).nome]); });
+    if (stato.pMaschili) v.push(["pMaschili", "Senza femminili e coppe"]);   // v35.4
     if (stato.pMercato !== "tutti") v.push(["pMercato", nomeMercatoFiltro(stato.pMercato)]);
     if (stato.pEsito !== "tutti") v.push(["pEsito", "Esito " + stato.pEsito]);
     if (stato.pQmin > 0 || stato.pQmax < Q_ULTIMO) {
@@ -2226,6 +2228,7 @@
     else if (k === "pMercato") { stato.pMercato = "tutti"; stato.pEsito = "tutti"; }
     else if (k === "pEsito") stato.pEsito = "tutti";
     else if (k === "pOrdine") stato.pOrdine = "ora";
+    else if (k === "pMaschili") stato.pMaschili = 0;
     else if (k.indexOf("pLega:") === 0) {
       var ll = legheScelte();
       ll.splice(Number(k.slice(6)), 1);
@@ -2276,9 +2279,18 @@
     return ["1", "X", "2", "1X", "12", "X2", "Gol", "NoGol", "Over", "Under"];
   }
   // v28.9 (sul modello di OddAlerts): filtri pronti da un tocco e filtri salvati dall'utente (in questo telefono)
-  var CAMPI_FILTRO = ["pOra", "pLega", "pMercato", "pEsito", "pQmin", "pQmax", "pPmin", "pPmax", "pOrdine", "pSto", "pQuote"];
+  var CAMPI_FILTRO = ["pOra", "pLega", "pMercato", "pEsito", "pQmin", "pQmax", "pPmin", "pPmax", "pOrdine", "pSto", "pQuote", "pMaschili"];
   var FILTRO_VUOTO = { pOra: "tutte", pLega: "tutte", pMercato: "tutti", pEsito: "tutti", pQmin: 0, pQmax: 24,
-                       pPmin: 0, pPmax: 100, pOrdine: "ora", pSto: "[]", pQuote: "[]" };
+                       pPmin: 0, pPmax: 100, pOrdine: "ora", pSto: "[]", pQuote: "[]", pMaschili: 0 };
+  // v35.4 (scelta dell'utente): femminili e coppe, che il filtro "over 1,5 2T quota" lascia fuori (stesse espressioni di
+  // femm_coppa in ~/archivio_quote/avvisi.py)
+  var FEMM_CAMP = /\b(women|woman|femenil|femenin[oa]?|f[eé]minine?|femminile|frauen|damallsvenskan|vrouwen|kvinner|naisten|wsl|ladies|liga f)\b/i;
+  var FEMM_SQ = /(\sW|\s\(W\)|\s[Ww]omen|\s[Ll]adies)$/;
+  var COPPA = /\b(cup|copa|coppa|coupe|pokal|ta[çc]a|beker|kupa|puchar|trophy|troph[ée]e|trofeo|shield|supercopa|supercoppa|supercup)\b/i;
+  function femmCoppa(m) {
+    var c = m.campionato || "";
+    return FEMM_CAMP.test(c) || COPPA.test(c) || FEMM_SQ.test(m.casa || "") || FEMM_SQ.test(m.fuori || "");
+  }
   // v31.8 (richiesta dell'utente): più campionati insieme. pLega resta "tutte" o un nome (come prima, anche nei filtri
   // salvati); con due o più campionati diventa la lista in JSON
   function legheScelte(v) {
@@ -2427,9 +2439,10 @@
     // 1,50 (pQmax 5 = 1,50 in Q_PASSI), come filtro sul mercato, così entrano solo le partite che hanno quella quota.
     // football-data 2026, campionati maggiori: Over 1,5 2T 60/64% (tutte 47/49%); lo storico delle squadre in più non aiuta
     // v35.3 (scelta dell'utente): + X di Pinnacle almeno 4,50 (c'è una favorita): 62,7/66,5% contro 60,3/64,1%, ~7 partite su 10
-    { id: "over15_2t_q", nome: "over 1,5 2T quota", f: { pMercato: "k:ou_2.5", pEsito: "Over", pQmax: 5,
+    // v35.4 (scelta dell'utente, dopo il 19/12: femminili 0 su 3, coppa 0 su 1): senza femminili e coppe, mai provate
+    { id: "over15_2t_q", nome: "over 1,5 2T quota", f: { pMercato: "k:ou_2.5", pEsito: "Over", pQmax: 5, pMaschili: 1,
       pQuote: JSON.stringify([qmin("1x2", "X", 4.5)]) },
-      nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo), nelle partite con Over 2,5 di Pinnacle fino a 1,50 e una favorita (X almeno 4,50).\n" +
+      nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo), nelle partite con Over 2,5 di Pinnacle fino a 1,50 e una favorita (X almeno 4,50). Senza femminili e coppe.\n" +
         "Quota minima: 0-0 → 1,75 · 1 gol → 1,55 · 2 o più gol → 1,80 (pochi dati: quote prudenti)" }
   ];
   function filtriSalvati() {
@@ -2450,6 +2463,7 @@
     if (!leghe.length && !cq.length && !cs.length && !esiti && f.pOra === "tutte") return false;   // nessun criterio
     if (m.senza_pin && (!cs.length || esiti)) return false;   // v33.9: come nella ricerca
     if (leghe.length && leghe.indexOf(m.campionato) < 0) return false;
+    if (f.pMaschili && femmCoppa(m)) return false;   // v35.4
     if (f.pOra !== "tutte" && fasciaOra(data(m.inizio)) !== f.pOra) return false;
     if (cq.length && !quotePassano(m, cq)) return false;
     if (esiti && !(m.mercati || []).some(function (mk) { return mk.esiti.some(function (e) { return esitoPassa(mk, e, f); }); })) return false;
@@ -2872,6 +2886,7 @@
     var criteri = stoCriteri(), senzaSto = 0, senzaPin = 0;
     if (!stato.sto) caricaStorico();   // v33.7: serve anche alle etichette dei filtri
     var filtrate = delGiorno.filter(function (m) { return !scelteL.length || scelteL.indexOf(m.campionato) >= 0; })
+      .filter(function (m) { return !stato.pMaschili || !femmCoppa(m); })   // v35.4
       .filter(function (m) { return !criteriQ.length || quotePassano(m, criteriQ); })
       .filter(function (m) { return stato.pOra === "tutte" || fasciaOra(data(m.inizio)) === stato.pOra; })
       .map(function (m) { return { m: m, scelti: filtro ? esitiScelti(m) : [] }; })
@@ -4198,7 +4213,7 @@
     else if (el.hasAttribute("data-pordine")) { stato.pOrdine = el.getAttribute("data-pordine"); disegna(); }
     else if (el.hasAttribute("data-pazzera")) {
       stato.pGiorno = "tutti"; stato.pLega = "tutte"; stato.pMercato = "tutti"; stato.pEsito = "tutti"; stato.pOra = "tutte"; stato.pCerca = "";
-      stato.pOrdine = "ora"; stato.pQmin = 0; stato.pQmax = Q_ULTIMO; stato.pPmin = 0; stato.pPmax = 100; stato.pSto = "[]"; stato.pQuote = "[]";
+      stato.pOrdine = "ora"; stato.pQmin = 0; stato.pQmax = Q_ULTIMO; stato.pPmin = 0; stato.pPmax = 100; stato.pSto = "[]"; stato.pQuote = "[]"; stato.pMaschili = 0;
       stato.stoModifica = null; stato.qModifica = null; stato.pCaricato = null;
       disegna();
     }
