@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "35.4";
+  var VERSIONE_APP = "35.5";
 
   var stato = {
     dati: null,
@@ -2070,7 +2070,13 @@
         '<div class="verdetto">' + (p == null ? "–" : p + "%") + ' <small class="fioco">attesa ' + f.atteso + "%</small></div>" +
         '<p class="testo fioco">' + esc(f.giocata || "") + ": " + f.uscite + " su " + f.casi + (f.casi === 1 ? " caso" : " casi") +
         (f.partite !== f.casi ? " (" + f.partite + " partite finite)" : "") + (f.in_attesa ? " · " + f.in_attesa + " in attesa del risultato" : "") +
-        (f.casi && f.casi < 100 ? " · pochi dati" : "") + "</p></section>";
+        (f.casi && f.casi < 100 ? " · pochi dati" : "") + "</p>" +
+        // v35.5 (richiesta dell'utente): gli over 1,5 2T divisi per gol all'intervallo, con la quota minima della didascalia
+        (f.fasce ? '<div class="tabella"><span class="ti">All\'intervallo</span><span class="ti dx">Casi</span><span class="ti dx">Uscita</span>' +
+          '<span class="ti dx">Quota min.</span>' + f.fasce.map(function (x) {
+            return '<span class="c nome">' + esc(x.nome) + '</span><span class="c dx">' + x.casi + '</span><span class="c dx forte">' +
+              (x.casi ? Math.round(100 * x.uscite / x.casi) + "%" : "–") + '</span><span class="c dx">' + esc(x.min) + "</span>";
+          }).join("") + "</div>" : "") + "</section>";
     });
     var ultime = v.ultime || [];
     html += '<h2 class="titoletto">Ultime partite</h2>' + (ultime.length ? '<div class="sto-lista">' + ultime.map(function (u) {
