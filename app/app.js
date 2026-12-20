@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "36.0";
+  var VERSIONE_APP = "36.1";
 
   var stato = {
     dati: null,
@@ -3046,6 +3046,12 @@
     } else if (!filtrate.length) {
       html += '<div class="vuoto"><h3>Nessuna partita</h3>Con questi filtri non ci sono partite con le quote di Pinnacle.' +
               '<br><button data-pazzera="1">Mostra tutto</button></div>';
+    }
+    // v36.1 (richiesta dell'utente): con "solo partite con un filtro", finché lo storico non è arrivato si vedono solo i filtri sulle quote
+    if (stato.pEtich && !stato.sto && filtrate.length) {
+      html += '<div class="vuoto piccolo">' + (stato.stoStato === "fatto" ?
+        "Storico delle squadre non disponibile: adesso si vedono solo i filtri sulle quote (over 1,5 2T quota)." :
+        "Carico lo storico delle squadre… Le partite degli altri filtri arrivano fra poco.") + "</div>";
     }
     var adessoTrovato = false;
     gruppi.forEach(function (g) {
