@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "36.4";
+  var VERSIONE_APP = "36.5";
 
   var stato = {
     dati: null,
@@ -2481,7 +2481,28 @@
       nota: "2 (vince l'ospite), prima del via: una casa che subisce tanti gol contro un'ospite che ha vinto almeno 6 delle ultime 8 (esce 7 volte su 10).\nQuota minima 1,43." },
     { id: "under25", nome: "under 2,5", f: {   // 78,8/74,7% (base 48/47%), 367 partite nel 2026
       pSto: JSON.stringify([sto("cc", "x", 3, 5), stoMax("cl", "mt", 1.8, 10)]) },
-      nota: "Under 2,5 della partita, prima del via: campionato da pochissimi gol e una casa che pareggia spesso in casa (esce 3 volte su 4).\nQuota minima 1,34." }
+      nota: "Under 2,5 della partita, prima del via: campionato da pochissimi gol e una casa che pareggia spesso in casa (esce 3 volte su 4).\nQuota minima 1,34." },
+    // v36.5 (scelta dell'utente): filtri per il live dalla ricerca del 21/12/2026 (archivio, ~30 situazioni live, 2 criteri,
+    // scelto sul 2025 e controllato sul 2026; tenuti solo quelli che reggono). Quote minime dall'anno peggiore. Il mercato live
+    // non si è potuto controllare (Betfair senza minuti dei gol affidabili)
+    { id: "pareggio_f", nome: "pareggio forte", f: {   // X al 75' 81,1/80,8% (base 59%), al 70' 72,8/77,6%
+      pSto: JSON.stringify([stoMax("ot", "ms", 0.6, 10), stoMax("cl", "g76", 34, 10)]) },
+      nota: "Dal vivo, con la partita in parità: X finale. Ospite che subisce pochissimo e campionato con pochi gol dopo il 75'.\nQuota minima X: 70' → 1,37 · 75' → 1,24\nNessun altro gol, in parità al 75' → 1,32\nSe una squadra è avanti: non giocarlo." },
+    { id: "o25_10", nome: "over 2,5 dal 10'", f: {   // 0-0 al 10': Over 2,5 75,1/70,4% (base 46%)
+      pSto: JSON.stringify([sto("ct", "m2t", 2.5, 8), sto("ot", "mt", 4.1, 10)]) },
+      nota: "Dal vivo, sullo 0-0 al 10': Over 2,5 della partita (esce 7 volte su 10).\nQuota minima 1,42." },
+    { id: "int_casa", nome: "casa avanti all'intervallo", f: {   // 1-0 (avanti di 1) all'intervallo: vince la casa 91,7/87,5% (base 73%)
+      pSto: JSON.stringify([sto("ct", "v", 6, 8), sto("ot", "p", 6, 10)]) },
+      nota: "All'intervallo, se la casa è avanti di un gol: 1 finale (esce quasi 9 volte su 10).\nQuota minima 1,14.\nSe non è avanti di uno: non giocarlo." },
+    { id: "int_ospite", nome: "ospite avanti all'intervallo", f: {   // ospite avanti di 1 all'intervallo: vince l'ospite 86,6/81,3% (base 65%)
+      pSto: JSON.stringify([sto("ct", "p", 4, 5), sto("ot", "mf", 2.25, 8)]) },
+      nota: "All'intervallo, se l'ospite è avanti di un gol: 2 finale (esce 8 volte su 10).\nQuota minima 1,23.\nSe non è avanti di uno: non giocarlo." },
+    { id: "casa60", nome: "casa avanti al 60'", f: {   // casa avanti di 1 al 60': vince la casa 91,2/87,1% (base 76%)
+      pSto: JSON.stringify([sto("of", "p", 4, 5), sto("ct", "v", 7, 10)]) },
+      nota: "Dal vivo, se al 60' la casa è avanti di un gol: 1 finale (esce quasi 9 volte su 10).\nQuota minima 1,15." },
+    { id: "ospite70", nome: "ospite avanti al 70'", f: {   // ospite avanti di 1 al 70': vince l'ospite 81,2/80,7% (base 73%), ~6 al giorno
+      pSto: JSON.stringify([sto("ot", "v", 7, 10)]) },
+      nota: "Dal vivo, se al 70' l'ospite è avanti di un gol: 2 finale (esce 8 volte su 10).\nQuota minima 1,24." }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
