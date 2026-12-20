@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "35.8";
+  var VERSIONE_APP = "35.9";
 
   var stato = {
     dati: null,
@@ -2392,7 +2392,7 @@
     // v33.4 (scelta dell'utente): tolti i tre filtri pronti della v32.1 (casa gol, ospite gol, over 0,5 su 0-0)
     // v33.0 (richiesta dell'utente): il suo filtro per il gol dal 76' più il filtro A dell'analisi del 18/12/2026
     // (archivio, partite con i minuti dei gol, come lo calcola l'app: 2026 60,5% su 3.315, 2025 59,6% su 1.946)
-    { id: "gol75", nome: "gol 75'", f: {
+    { id: "gol75", nome: "gol 75'", quasi: [["s", 2, 1], ["s", 5, 0.1]], quasiPiu: 5, f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("ct", "m2t", 1.5, 8), sto("ot", "m2t", 1.5, 8), sto("ct", "o05", 8, 8), sto("ot", "o05", 8, 8),
                             sto("ct", "mt", 3.4, 10), sto("ot", "mt", 4, 10), sto("cl", "mt", 3.2, 10),   // v33.8: campionato
@@ -2405,12 +2405,12 @@
       nota: "Al 30': almeno un altro gol nel 1° tempo (esce più di 1 volta su 2).\nQuota minima: avanti di 2+ → 1,78 · avanti di 1 → 1,82 · pari con gol → 1,90 · 0-0 → meglio saltare" },
     // v33.3 (scelta dell'utente): Over 0,5 1° tempo sullo 0-0; analisi del 18/12/2026 (0-0 al 10': 2026 74,8% su 2.740, 2025 76,2%,
     // base 62%); quote minime dall'anno peggiore. Le quote live dell'archivio (22/11-4/12) pagavano in media ~1,27: di rado sopra
-    { id: "over05_1t", nome: "over 0,5 1T", f: { pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]), pSto: JSON.stringify([sto("ct", "mt", 3.8, 10), sto("ot", "mt", 3.8, 10), sto("cl", "mt", 3.2, 10)]) },   // v33.8: campionato
+    { id: "over05_1t", nome: "over 0,5 1T", quasi: [["s", 1, 0.1], ["s", 2, 0.1], ["q", 0, 0.05]], quasiPiu: 7, f: { pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]), pSto: JSON.stringify([sto("ct", "mt", 3.8, 10), sto("ot", "mt", 3.8, 10), sto("cl", "mt", 3.2, 10)]) },   // v33.8: campionato
       nota: "Sullo 0-0: Over 0,5 1° tempo (prima del via esce 8 volte su 10).\nQuota minima: 5' → 1,26 · 8' → 1,30 · 10' → 1,34 · 12' → 1,37 · 15' → 1,43 · 20' → 1,58\nDal vivo spesso pagano meno: gioca solo se la trovi." },
     // v33.5 (scelta dell'utente): pareggio finale dal vivo; analisi del 18/12/2026. Storico (233.000 partite): 0-0 al 75' 70-71%;
     // quota X di Pinnacle ≤3,20 (9.200 partite 2026 dei campionati maggiori): 0-0 al 75' 76/64%. Insieme non giudicabile (poche
     // partite): quote minime prudenti, dal semestre peggiore con la sola quota
-    { id: "pareggio", nome: "pareggio", f: {
+    { id: "pareggio", nome: "pareggio", quasi: [["s", 0, 0.1], ["s", 1, 0.1], ["q", 0, 0.1]], quasiPiu: 5, f: {
       pQuote: JSON.stringify([qmax("1x2", "X", 3.2)]),
       pSto: JSON.stringify([stoMax("ct", "mt", 2, 10), stoMax("ot", "mt", 2, 10), stoMax("cl", "mt", 2.4, 10),   // v33.8: campionato (v35.0: 2,4 invece di 2,2)
                             stoMax("cl", "g76", 36, 10)]) },   // v35.0: 36% invece di 33% (più partite, −1-2 punti)   // v33.9: campionato con pochi gol dopo il 75'
@@ -2418,25 +2418,25 @@
     // v33.9 (scelta dell'utente): due filtri nuovi dall'analisi del 18/12/2026 (archivio, 204.673 partite, scelto sul 2025 e
     // controllato sul 2026); quota di Pinnacle dalle quote tipo Pinnacle di football-data 2026 (campionati maggiori), da sola:
     // con il campionato non giudicabile (lì i campionati con così pochi o tanti gol quasi non ci sono). Quote minime dall'anno peggiore
-    { id: "pochi_gol", nome: "pochi gol", f: {
+    { id: "pochi_gol", nome: "pochi gol", quasi: [["s", 0, 0.1], ["q", 0, 0.05]], quasiPiu: 7, f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Under 2,5", 1.8)]),
       pSto: JSON.stringify([stoMax("cl", "mt", 2, 10)]) },   // v35.0: 2,0 invece di 1,9
       nota: "NoGol prima della partita: quota minima 1,66.\nDal vivo, «nessun altro gol» fino alla fine. Quota minima:\n0-0: 60' → 1,83 · 65' → 1,65 · 70' → 1,53\n1-0, 0-1 o 1-1 al 70' → 1,86" },
-    { id: "gol", nome: "gol", f: {
+    { id: "gol", nome: "gol", quasi: [["s", 0, 0.1], ["q", 0, 0.05]], quasiPiu: 3, f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("cl", "mt", 3.7, 10), sto("ot", "mt", 3.1, 5)]) },   // v35.0: 3,7 invece di 3,9
       nota: "Gol (segnano tutte e due) prima della partita: quota minima 1,61.\nAll'intervallo, se ha segnato una squadra sola: 1-0 → 1,97 · 0-1 → 1,83" },
     // v34.3 (scelta dell'utente): Over 1,5 1° tempo; analisi del 18/12/2026 (archivio, 2025→2026): 54,4/55,4% (base 35/36%);
     // dal vivo con 1 gol al 15'/20'/25'/30' un altro nel 1T 75/69/62/53% (anno peggiore). Over 2,5 Pinnacle ≤1,60 (scelta
     // dell'utente al posto di 1,50): da solo Over 1,5 1T 47/46% contro 36/37% (football-data 2026, campionati maggiori)
-    { id: "over15_1t", nome: "over 1,5 1T", f: {
+    { id: "over15_1t", nome: "over 1,5 1T", quasi: [["s", 0, 0.1], ["q", 0, 0.05]], quasiPiu: 6, f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("cl", "mt", 3.8, 10), sto("ot", "mt", 2.5, 5)]) },   // v35.1: 3,8 invece di 4,0
       nota: "Over 1,5 1° tempo. Prima del via: quota minima 1,91.\nDal vivo, con 1 gol già fatto, un altro nel 1° tempo. Quota minima: 15' → 1,34 · 20' → 1,45 · 25' → 1,66 · 30' → 1,98\nSullo 0-0 meglio aspettare il primo gol (al 10' servono quote da 2,49)." },
     // v34.4 (scelta dell'utente, dopo un video su YouTube): almeno 2 gol nel 2° tempo, da giocare all'intervallo; analisi del
     // 18/12/2026 (archivio, 2025→2026): campionato ≥4,0 gol 63,9/63,1% (base 45/46%); per punteggio all'intervallo quote minime
     // dall'anno peggiore. Over 2,5 Pinnacle ≤1,60 da solo: 57/60% contro 47/49% (football-data 2026, campionati maggiori)
-    { id: "over15_2t", nome: "over 1,5 2T", f: {
+    { id: "over15_2t", nome: "over 1,5 2T", quasi: [["s", 0, 0.1], ["q", 0, 0.05]], quasiPiu: 8, f: {
       pQuote: JSON.stringify([qmax("ou_2.5", "Over 2,5", 1.6)]),
       pSto: JSON.stringify([sto("cl", "mt", 3.8, 10)]) },   // v35.0: 3,8 invece di 4,0
       nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo).\nQuota minima, con l'Over della partita intera da giocare:\n" +
@@ -2489,6 +2489,42 @@
     if (esiti && !(m.mercati || []).some(function (mk) { return mk.esiti.some(function (e) { return esitoPassa(mk, e, f); }); })) return false;
     if (cs.length) { var r = stoPassa(m, cs); if (!r || r === "senza") return false; }
     return true;
+  }
+  // v35.9 (richiesta dell'utente): "quasi dentro", le partite che restano fuori da un filtro pronto per pochissimo su UN solo
+  // criterio, fra quelli ammessi dalla prova sull'archivio del 20/12/2026 (x.quasi: ["s" storico / "q" quota, posizione nel
+  // filtro, di quanto]: un gol in 10 partite, 0,1 gol del campionato, una partita su 8, 0,05-0,10 di quota). Ammessi solo i
+  // tipi con almeno 100 partite per anno e quota minima al massimo +8%; x.quasiPiu = di quanto salgono le quote minime
+  function filtroAllargato(x, q) {
+    var f = {}, k = q[0] === "s" ? "pSto" : "pQuote";
+    Object.keys(x.f).forEach(function (c) { f[c] = x.f[c]; });
+    var lista = listaJson(f[k]), c = lista[q[1]];
+    if (!c) return null;
+    var nuovo = {};
+    Object.keys(c).forEach(function (j) { nuovo[j] = c[j]; });
+    nuovo.val = c.op === "max" ? c.val + q[2] : c.val - q[2];
+    lista[q[1]] = nuovo;
+    f[k] = JSON.stringify(lista);
+    return { f: f, c: c };
+  }
+  function testoQuasi(m, tipo, c) {
+    if (tipo === "q") {
+      var q = null;
+      (m.mercati || []).forEach(function (mk) {
+        if (mk.k === c.k) mk.esiti.forEach(function (e) { if (e[0] === c.nome) q = quotaEsito(e); });
+      });
+      return etichettaQuota(c) + " · ha " + quota(q);
+    }
+    var s = stato.sto && stato.sto.partite && stato.sto.partite[m.id], v = s ? stoValore(s, c) : null;
+    return stoEtichetta(c) + " · ha " + (stoClPerc(c) ? String(v).replace(".", ",") + "%" :
+      STO_MEDIE[c.cosa] || c.chi === "cl" ? numSto(v) : v + " su " + c.n);
+  }
+  function quasiNelFiltro(m, x) {
+    if (!x.quasi || nelFiltro(m, x)) return null;
+    for (var i = 0; i < x.quasi.length; i++) {
+      var a = filtroAllargato(x, x.quasi[i]);
+      if (a && nelFiltro(m, a)) return testoQuasi(m, x.quasi[i][0], a.c);
+    }
+    return null;
   }
   function filtriDellaPartita(m) {
     return FILTRI_PRONTI.concat(filtriSalvati().map(function (x) {
@@ -2919,6 +2955,18 @@
         if (r && x.m.senza_pin) senzaPin++;
         return !!r;
       });
+    // v35.9: con un filtro pronto scelto, le partite del giorno che restano fuori per pochissimo
+    var pronto = null, quasi = [];
+    FILTRI_PRONTI.forEach(function (x) { if (x.quasi && filtroUguale(x.f)) pronto = x; });
+    if (pronto && stato.sto && !stato.pPref && !stato.pEtich) {
+      var gia = {};
+      filtrate.forEach(function (x) { gia[x.m.id] = 1; });
+      delGiorno.forEach(function (m) {
+        if (gia[m.id]) return;
+        var t = quasiNelFiltro(m, pronto);
+        if (t) quasi.push({ m: m, t: t });
+      });
+    }
     if (stato.pEtich && !criteri.length) senzaPin = filtrate.filter(function (x) { return x.m.senza_pin; }).length;   // v34.2
     var ordinato = stato.pOrdine !== "ora";
     function chiaveOrdine(x) {
@@ -3031,6 +3079,24 @@
       });
       html += "</section>";
     });
+    if (quasi.length) {   // v35.9
+      html += '<section class="gruppo"><div class="gruppo-testa"><h2>Quasi dentro</h2><span>' + quasi.length +
+        (quasi.length === 1 ? " partita" : " partite") + "</span></div>" +
+        '<p class="pal-spiega pal-quasi-nota">Restano fuori dal filtro per pochissimo, su un solo criterio. Sull\'archivio escono un po\' ' +
+        "meno: giocale solo con quote minime più alte del " + pronto.quasiPiu + "% rispetto alla didascalia (esempio: 1.60 → " +
+        quota(1.6 * (1 + pronto.quasiPiu / 100)) + ").</p>";
+      quasi.forEach(function (y) {
+        var m = y.m, r = m.risultato;
+        html += '<a class="partita carta pal-quasi" href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
+          '<div class="riga"><div class="ora"><b>' + (ordinato || stato.pGiorno === "tutti" ? esc(dataBreve(data(m.inizio))) + " " : "") +
+          oraDi(data(m.inizio)) + "</b><span>" + esc(etichetta(m.campionato)) + "</span></div>" +
+          '<div class="etichette">' + (r ? '<span class="badge uff">FINITA ' + r[0] + "-" + r[1] + "</span>" :
+                                       palInCorso(m) ? '<span class="badge">IN CORSO</span>' : "") + "</div></div>" +
+          '<div class="riga"><div class="squadre"><span>' + esc(m.casa) + "</span><span>" + esc(m.fuori) + "</span></div></div>" +
+          '<div class="pal-sotto"><span class="pal-esito sto-val">Fuori di poco: ' + esc(y.t) + "</span></div></a>";
+      });
+      html += "</section>";
+    }
     return html + "</div>" + barraHtml;
   }
 

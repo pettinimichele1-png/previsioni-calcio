@@ -711,3 +711,5 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 
 /* v31.5: quota e sito della value bet giocata */
 .vb-ris input[data-mia="q"] { flex: 0 0 84px; }
+.partita.pal-quasi { border-style: dashed; }   /* v35.9 */
+.pal-quasi-nota { margin: 0 0 10px; }
