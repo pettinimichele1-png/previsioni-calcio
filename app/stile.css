@@ -713,3 +713,6 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 .vb-ris input[data-mia="q"] { flex: 0 0 84px; }
 .partita.pal-quasi { border-style: dashed; }   /* v35.9 */
 .pal-filtro.quasi { background: transparent; border: 1px dashed var(--turchese); }   /* v36.0 */
+.pal-etich-scelta { padding: 10px 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }   /* v36.2 */
+.pal-etich-testa { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; color: var(--testo); font: inherit; font-size: 14px; padding: 0; text-align: left; cursor: pointer; }
+.pal-etich-scelta .pal-spiega { margin: 0; }

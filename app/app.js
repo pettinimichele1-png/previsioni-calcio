@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "36.1";
+  var VERSIONE_APP = "36.2";
 
   var stato = {
     dati: null,
@@ -2531,6 +2531,37 @@
       return { nome: "★ " + x.nome, f: x.f };
     })).filter(function (x) { return nelFiltro(m, x); }).map(function (x) { return x.nome; });
   }
+  // v36.2 (richiesta dell'utente): con "solo partite con un filtro" si scelgono quali filtri mostrare (tendina); la scelta resta
+  // nel telefono (palEtichScelta: {nomi: null = tutti o [nomi], quasi: false = senza i quasi dentro})
+  function etichScelta() {
+    var v = null;
+    try { v = JSON.parse(localStorage.getItem("palEtichScelta") || "null"); } catch (e) {}
+    if (!v || typeof v !== "object") v = {};
+    return { nomi: Array.isArray(v.nomi) ? v.nomi : null, quasi: v.quasi !== false };
+  }
+  function scriviEtichScelta(v) { try { localStorage.setItem("palEtichScelta", JSON.stringify(v)); } catch (e) {} }
+  function nomiFiltriTutti() {
+    return FILTRI_PRONTI.map(function (x) { return x.nome; }).concat(filtriSalvati().map(function (x) { return "★ " + x.nome; }));
+  }
+  function etichMostrata(sc, nome) { return !sc.nomi || sc.nomi.indexOf(nome) >= 0; }
+  function tendinaEtich(sc) {
+    var tutti = nomiFiltriTutti(), scelti = tutti.filter(function (n) { return etichMostrata(sc, n); });
+    var sunto = scelti.length === tutti.length ? "tutti" : scelti.length ? scelti.length + " di " + tutti.length : "nessuno";
+    var h = '<div class="pal-etich-scelta carta"><button class="pal-etich-testa" data-petichapri="1" aria-expanded="' + !!stato.pEtichAperta + '">' +
+      "<span>Filtri mostrati: <b>" + esc(sunto) + "</b>" + (sc.quasi ? "" : " · senza quasi dentro") + "</span>" +
+      icona(stato.pEtichAperta ? "su" : "giu") + "</button>";
+    if (stato.pEtichAperta) {
+      h += '<div class="pal-pronti">' + tutti.map(function (n) {
+        var on = etichMostrata(sc, n);
+        return '<button class="chip' + (on ? " attivo" : "") + '" data-petichnome="' + esc(n) + '" aria-pressed="' + on + '">' + esc(n) + "</button>";
+      }).join("") + "</div>" +
+        '<div class="pal-pronti pal-etich-bottoni"><button class="chip leggero" data-petichtutti="1">Tutti</button>' +
+        '<button class="chip leggero" data-petichnessuno="1">Nessuno</button>' +
+        '<button class="chip leggero' + (sc.quasi ? " attivo" : "") + '" data-petichquasi="1" aria-pressed="' + sc.quasi + '">≈ Anche i quasi dentro</button></div>' +
+        '<p class="pal-spiega">Tocca un filtro per mostrarlo o nasconderlo. La scelta resta salvata nel telefono.</p>';
+    }
+    return h + "</div>";
+  }
   // v36.0 (richiesta dell'utente): i filtri pronti in cui la partita è "quasi dentro" [{nome, piu, t}]
   function quasiDellaPartita(m) {
     var v = [];
@@ -2928,10 +2959,11 @@
     var cerca = senzaAccenti(stato.pCerca).trim(), pref = preferiti();
     var etichette = {};   // v34.2: i nomi dei filtri di ogni partita, calcolati una volta per disegno
     function etichetteDi(m) { if (!etichette.hasOwnProperty(m.id)) etichette[m.id] = filtriDellaPartita(m); return etichette[m.id]; }
-    var quasiCache = {};   // v36.0
+    var quasiCache = {}, sc = etichScelta();   // v36.0; v36.2 sc: i filtri scelti per "solo partite con un filtro"
     function quasiDi(m) { if (!quasiCache.hasOwnProperty(m.id)) quasiCache[m.id] = stato.sto ? quasiDellaPartita(m) : []; return quasiCache[m.id]; }
     var delGiorno = tutte.filter(function (m) {
-      if (stato.pEtich && !etichetteDi(m).length && !quasiDi(m).length) return false;   // v34.2: in tutti i giorni (v36.0: anche i quasi dentro)
+      if (stato.pEtich && !etichetteDi(m).some(function (n) { return etichMostrata(sc, n); }) &&
+          !(sc.quasi && quasiDi(m).some(function (q) { return etichMostrata(sc, q.nome); }))) return false;   // v36.2: i filtri scelti   // v34.2: in tutti i giorni (v36.0: anche i quasi dentro)
       // v30.6: con la stella accesa solo le preferite, in tutti i giorni
       if (stato.pPref) return !!pref[m.id] && (!cerca || senzaAccenti(m.casa + " " + m.fuori + " " + m.campionato).indexOf(cerca) >= 0);
       // v28.3: con la ricerca si guarda in tutti i giorni
@@ -3037,7 +3069,7 @@
       html += '<div class="vuoto piccolo">' + (stato.stoStato === "fatto" ? "Storico non disponibile: i criteri sullo storico non si possono usare adesso." :
         "Carico lo storico delle squadre…") + "</div>";
     } else if (!filtrate.length && stato.pEtich) {
-      html += '<div class="vuoto"><h3>' + (stato.sto ? "Nessuna partita con un filtro" : "Carico lo storico…") + "</h3>" +
+      html += tendinaEtich(sc) + '<div class="vuoto"><h3>' + (stato.sto ? "Nessuna partita con un filtro" : "Carico lo storico…") + "</h3>" +
               (stato.sto ? "Nessuna partita entra adesso nei filtri pronti o salvati." : "") +
               '<br><button data-psoloetich="1">Mostra tutte le partite</button></div>';
     } else if (!filtrate.length && stato.pPref) {
@@ -3047,6 +3079,7 @@
       html += '<div class="vuoto"><h3>Nessuna partita</h3>Con questi filtri non ci sono partite con le quote di Pinnacle.' +
               '<br><button data-pazzera="1">Mostra tutto</button></div>';
     }
+    if (stato.pEtich && filtrate.length) html += tendinaEtich(sc);   // v36.2 (senza partite è sopra il messaggio)
     // v36.1 (richiesta dell'utente): con "solo partite con un filtro", finché lo storico non è arrivato si vedono solo i filtri sulle quote
     if (stato.pEtich && !stato.sto && filtrate.length) {
       html += '<div class="vuoto piccolo">' + (stato.stoStato === "fatto" ?
@@ -4281,6 +4314,20 @@
       preferitoCambia(el.getAttribute("data-pref")); ridisegnaFermo(); return;
     }
     if (el.hasAttribute("data-psolopref")) { stato.pPref = !stato.pPref; ridisegnaFermo(); return; }
+    if (el.hasAttribute("data-petichapri")) { stato.pEtichAperta = !stato.pEtichAperta; ridisegnaFermo(); return; }   // v36.2
+    if (el.hasAttribute("data-petichnome") || el.hasAttribute("data-petichtutti") || el.hasAttribute("data-petichnessuno") ||
+        el.hasAttribute("data-petichquasi")) {
+      var es = etichScelta(), tuttiN = nomiFiltriTutti();
+      if (el.hasAttribute("data-petichtutti")) es.nomi = null;
+      else if (el.hasAttribute("data-petichnessuno")) es.nomi = [];
+      else if (el.hasAttribute("data-petichquasi")) es.quasi = !es.quasi;
+      else {
+        var nn = el.getAttribute("data-petichnome"), lista = (es.nomi || tuttiN).filter(function (n) { return tuttiN.indexOf(n) >= 0; });
+        lista = lista.indexOf(nn) >= 0 ? lista.filter(function (n) { return n !== nn; }) : lista.concat([nn]);
+        es.nomi = lista.length === tuttiN.length ? null : lista;
+      }
+      scriviEtichScelta(es); ridisegnaFermo(); return;
+    }
     if (el.hasAttribute("data-psoloetich")) {   // v34.2: si riparte dalla prima partita in corso
       stato.pEtich = !stato.pEtich; stato.palScorri = true; window.scrollTo(0, 0); disegna(); return;
     }
