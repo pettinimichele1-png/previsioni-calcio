@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "36.2";
+  var VERSIONE_APP = "36.3";
 
   var stato = {
     dati: null,
@@ -2463,7 +2463,13 @@
       nota: "All'intervallo: almeno altri 2 gol nella partita (= Over 1,5 2° tempo), nelle partite con Over 2,5 di Pinnacle fino a 1,50 e una favorita (X almeno 4,50). Senza femminili e coppe.\nQuota minima, con l'Over della partita intera da giocare:\n" +
         // v35.8 (richiesta dell'utente): Betfair chiusura + football-data 2020-24 e football-data 2026, ~1.700 partite; periodo peggiore:
         // 0-0 61,8/65,3% · 1 gol 55,2/66,0 · 1-1 59,5/67,6 · 2-0 61,4/59,8 · 3+ 63,2/59,6 (prima 1,75 / 1,55 / 1,80)
-        "0-0 → Over 1,5: 1,62 · 1-0 o 0-1 → Over 2,5: 1,81 · 1-1 → Over 3,5: 1,68 · 2-0 o 0-2 → Over 3,5: 1,67 · 3 o più gol → Over (gol fatti + 1,5): 1,68" }
+        "0-0 → Over 1,5: 1,62 · 1-0 o 0-1 → Over 2,5: 1,81 · 1-1 → Over 3,5: 1,68 · 2-0 o 0-2 → Over 3,5: 1,67 · 3 o più gol → Over (gol fatti + 1,5): 1,68" },
+    // v36.3 (scelta dell'utente, filtro A): Over 3,5 della partita prima del via. Archivio (204.673 partite, scelto sul 2025 e
+    // controllato sul 2026): 63,8/61,2% contro 30,4/31,6% di tutte, ~4 partite al giorno; quota minima dall'anno peggiore.
+    // Pinnacle dal 7/12 (16 partite): uscite 75%, Pinnacle 56% (quota ~1,69): troppo poche per dire che batte il mercato
+    { id: "over35", nome: "over 3,5", f: {
+      pSto: JSON.stringify([sto("cl", "mt", 3.8, 10), sto("ct", "mt", 4, 10), sto("ot", "mt", 4, 10)]) },
+      nota: "Over 3,5 della partita, prima del via (esce 6 volte su 10).\nQuota minima 1,63.\nSpesso le quote sono già intorno a 1,65-1,70: gioca solo se la trovi sopra la minima." }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
