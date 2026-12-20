@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "35.9";
+  var VERSIONE_APP = "36.0";
 
   var stato = {
     dati: null,
@@ -2531,6 +2531,15 @@
       return { nome: "★ " + x.nome, f: x.f };
     })).filter(function (x) { return nelFiltro(m, x); }).map(function (x) { return x.nome; });
   }
+  // v36.0 (richiesta dell'utente): i filtri pronti in cui la partita è "quasi dentro" [{nome, piu, t}]
+  function quasiDellaPartita(m) {
+    var v = [];
+    FILTRI_PRONTI.forEach(function (x) {
+      var t = x.quasi ? quasiNelFiltro(m, x) : null;
+      if (t) v.push({ nome: x.nome, piu: x.quasiPiu, t: t });
+    });
+    return v;
+  }
   function filtroCorrente() { var f = {}; CAMPI_FILTRO.forEach(function (c) { f[c] = stato[c]; }); return f; }
   function rigaPronti() {
     var salvati = filtriSalvati();
@@ -2919,8 +2928,10 @@
     var cerca = senzaAccenti(stato.pCerca).trim(), pref = preferiti();
     var etichette = {};   // v34.2: i nomi dei filtri di ogni partita, calcolati una volta per disegno
     function etichetteDi(m) { if (!etichette.hasOwnProperty(m.id)) etichette[m.id] = filtriDellaPartita(m); return etichette[m.id]; }
+    var quasiCache = {};   // v36.0
+    function quasiDi(m) { if (!quasiCache.hasOwnProperty(m.id)) quasiCache[m.id] = stato.sto ? quasiDellaPartita(m) : []; return quasiCache[m.id]; }
     var delGiorno = tutte.filter(function (m) {
-      if (stato.pEtich && !etichetteDi(m).length) return false;   // v34.2: in tutti i giorni
+      if (stato.pEtich && !etichetteDi(m).length && !quasiDi(m).length) return false;   // v34.2: in tutti i giorni (v36.0: anche i quasi dentro)
       // v30.6: con la stella accesa solo le preferite, in tutti i giorni
       if (stato.pPref) return !!pref[m.id] && (!cerca || senzaAccenti(m.casa + " " + m.fuori + " " + m.campionato).indexOf(cerca) >= 0);
       // v28.3: con la ricerca si guarda in tutti i giorni
@@ -2964,8 +2975,12 @@
       delGiorno.forEach(function (m) {
         if (gia[m.id]) return;
         var t = quasiNelFiltro(m, pronto);
-        if (t) quasi.push({ m: m, t: t });
+        if (t) quasi.push({ m: m, scelti: [], quasi: "Fuori di poco (quote minime +" + pronto.quasiPiu + "%): " + t });
       });
+      if (quasi.length) {   // v36.0 (richiesta dell'utente): in ordine di ora insieme alle altre, non in fondo
+        filtrate = filtrate.concat(quasi);
+        filtrate.sort(function (a, b) { return data(a.m.inizio) - data(b.m.inizio); });
+      }
     }
     if (stato.pEtich && !criteri.length) senzaPin = filtrate.filter(function (x) { return x.m.senza_pin; }).length;   // v34.2
     var ordinato = stato.pOrdine !== "ora";
@@ -2989,8 +3004,9 @@
     });
 
     var agg = stato.pal.generato ? oraDi(data(stato.pal.generato)) : "";
-    var n = filtrate.length;
+    var n = filtrate.length - quasi.length;
     var html = testa("Palinsesto", "Quote Pinnacle · aggiornato alle " + agg + " · " + n + (n === 1 ? " partita" : " partite") +
+                     (quasi.length ? " + " + quasi.length + " quasi dentro" : "") +
                      (senzaPin ? " (" + senzaPin + " senza Pinnacle)" : "") +
                      (criteri.length && stato.sto && senzaSto ? " · " + senzaSto + " senza storico escluse" : ""));
     // v28.2: campionati divisi per paese, con la bandiera
@@ -3060,7 +3076,8 @@
           sotto = p.qover ? '<span class="pal-esito">Over 2,5 <b>' + quota(p.qover) + '</b></span><span class="pal-esito">Under 2,5 <b>' +
             quota(p.qunder) + "</b></span>" : "";
         }
-        html += '<a class="partita carta" ' + (segna ? 'id="pal-adesso" ' : "") + 'href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
+        var qd = quasiDi(m);   // v36.0
+        html += '<a class="partita carta' + (x.quasi || (stato.pEtich && !nomiF.length && qd.length) ? " pal-quasi" : "") + '" ' + (segna ? 'id="pal-adesso" ' : "") + 'href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
           '<div class="riga"><div class="ora"><b>' + (ordinato ? esc(dataBreve(data(m.inizio))) + " " : "") + oraDi(data(m.inizio)) +
           "</b><span>" + esc(etichetta(m.campionato)) + "</span></div>" +
           '<div class="etichette">' + (r ? '<span class="badge uff">FINITA ' + r[0] + "-" + r[1] + "</span>" :
@@ -3072,31 +3089,15 @@
               quota(p["q" + k]) + "</b><i>" + pct(p[k]) + "</i></div>";
           }).join("") + "</div>") + "</div>" +
           (sotto ? '<div class="pal-sotto">' + sotto + "</div>" : "") +
+          (x.quasi ? '<div class="pal-sotto"><span class="pal-esito sto-val">' + esc(x.quasi) + "</span></div>" : "") +
           (x.sto && x.sto.length ? '<div class="pal-sotto">' + x.sto.map(function (t) { return '<span class="pal-esito sto-val">' + esc(t) + "</span>"; }).join("") + "</div>" : "") +
-          (nomiF.length || m.senza_pin ? '<div class="pal-sotto pal-filtri">' + nomiF.map(function (t) { return '<span class="pal-filtro">' + esc(t) + "</span>"; }).join("") +
+          (nomiF.length || qd.length || m.senza_pin ? '<div class="pal-sotto pal-filtri">' + nomiF.map(function (t) { return '<span class="pal-filtro">' + esc(t) + "</span>"; }).join("") +
+            qd.map(function (q) { return '<span class="pal-filtro quasi" title="' + esc(q.t) + '">≈ ' + esc(q.nome) + " (quasi, +" + q.piu + "%)</span>"; }).join("") +
             (m.senza_pin ? '<span class="pal-filtro senza">senza quota Pinnacle</span>' : "") + "</div>" : "") +
           "</a>";
       });
       html += "</section>";
     });
-    if (quasi.length) {   // v35.9
-      html += '<section class="gruppo"><div class="gruppo-testa"><h2>Quasi dentro</h2><span>' + quasi.length +
-        (quasi.length === 1 ? " partita" : " partite") + "</span></div>" +
-        '<p class="pal-spiega pal-quasi-nota">Restano fuori dal filtro per pochissimo, su un solo criterio. Sull\'archivio escono un po\' ' +
-        "meno: giocale solo con quote minime più alte del " + pronto.quasiPiu + "% rispetto alla didascalia (esempio: 1.60 → " +
-        quota(1.6 * (1 + pronto.quasiPiu / 100)) + ").</p>";
-      quasi.forEach(function (y) {
-        var m = y.m, r = m.risultato;
-        html += '<a class="partita carta pal-quasi" href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
-          '<div class="riga"><div class="ora"><b>' + (ordinato || stato.pGiorno === "tutti" ? esc(dataBreve(data(m.inizio))) + " " : "") +
-          oraDi(data(m.inizio)) + "</b><span>" + esc(etichetta(m.campionato)) + "</span></div>" +
-          '<div class="etichette">' + (r ? '<span class="badge uff">FINITA ' + r[0] + "-" + r[1] + "</span>" :
-                                       palInCorso(m) ? '<span class="badge">IN CORSO</span>' : "") + "</div></div>" +
-          '<div class="riga"><div class="squadre"><span>' + esc(m.casa) + "</span><span>" + esc(m.fuori) + "</span></div></div>" +
-          '<div class="pal-sotto"><span class="pal-esito sto-val">Fuori di poco: ' + esc(y.t) + "</span></div></a>";
-      });
-      html += "</section>";
-    }
     return html + "</div>" + barraHtml;
   }
 

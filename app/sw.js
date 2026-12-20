@@ -5,8 +5,8 @@
  * e in index.html il numero dopo "?v=" di app.js e stile.css: cosi' il
  * telefono non puo' tenersi la copia vecchia nella sua memoria.
  */
-const VERSIONE = "previsioni-35.9";
-const GUSCIO = ["./", "./index.html", "./stile.css?v=35.9", "./app.js?v=35.9",
+const VERSIONE = "previsioni-36.0";
+const GUSCIO = ["./", "./index.html", "./stile.css?v=36.0", "./app.js?v=36.0",
                 "./manifest.webmanifest", "./icona-180.png",
                 "./icona-192.png", "./icona-512.png"];
 
