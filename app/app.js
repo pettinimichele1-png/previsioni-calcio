@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "36.3";
+  var VERSIONE_APP = "36.4";
 
   var stato = {
     dati: null,
@@ -2469,7 +2469,19 @@
     // Pinnacle dal 7/12 (16 partite): uscite 75%, Pinnacle 56% (quota ~1,69): troppo poche per dire che batte il mercato
     { id: "over35", nome: "over 3,5", f: {
       pSto: JSON.stringify([sto("cl", "mt", 3.8, 10), sto("ct", "mt", 4, 10), sto("ot", "mt", 4, 10)]) },
-      nota: "Over 3,5 della partita, prima del via (esce 6 volte su 10).\nQuota minima 1,63.\nSpesso le quote sono già intorno a 1,65-1,70: gioca solo se la trovi sopra la minima." }
+      nota: "Over 3,5 della partita, prima del via (esce 6 volte su 10).\nQuota minima 1,63.\nSpesso le quote sono già intorno a 1,65-1,70: gioca solo se la trovi sopra la minima." },
+    // v36.4 (scelta dell'utente): tre filtri nuovi su esiti che nessun filtro copriva, dalla ricerca del 20/12/2026 (archivio,
+    // 3.391 criteri, scelto sul 2025 e controllato sul 2026; con 3 criteri si perdevano 8-12 punti, con 2 reggono). Prima del via.
+    // Quote minime dall'anno peggiore. Pinnacle dal 7/12: 2-13 partite a filtro, non si può dire se battono il mercato
+    { id: "casa", nome: "vince la casa", f: {   // 79,7/78,4% (base 43/44%), 607 partite nel 2026
+      pSto: JSON.stringify([stoMax("ct", "ms2t", 0.5, 10), sto("ot", "ms", 2.6, 10)]) },
+      nota: "1 (vince la casa), prima del via: una casa che nel 2° tempo non subisce quasi mai contro un'ospite che prende tanti gol (esce 8 volte su 10).\nQuota minima 1,28." },
+    { id: "ospite", nome: "vince l'ospite", f: {   // 72,0/69,7% (base 31%), 554 partite nel 2026
+      pSto: JSON.stringify([sto("ct", "ms", 2.4, 10), sto("ot", "v", 6, 8)]) },
+      nota: "2 (vince l'ospite), prima del via: una casa che subisce tanti gol contro un'ospite che ha vinto almeno 6 delle ultime 8 (esce 7 volte su 10).\nQuota minima 1,43." },
+    { id: "under25", nome: "under 2,5", f: {   // 78,8/74,7% (base 48/47%), 367 partite nel 2026
+      pSto: JSON.stringify([sto("cc", "x", 3, 5), stoMax("cl", "mt", 1.8, 10)]) },
+      nota: "Under 2,5 della partita, prima del via: campionato da pochissimi gol e una casa che pareggia spesso in casa (esce 3 volte su 4).\nQuota minima 1,34." }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
