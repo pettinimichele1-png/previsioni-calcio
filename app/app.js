@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "36.5";
+  var VERSIONE_APP = "36.6";
 
   var stato = {
     dati: null,
@@ -3232,6 +3232,9 @@
       (l.g76 != null ? riga("Gol dopo il 75'", "–", "–", pc(Math.round(l.g76))) : "") + "</div>" +   // v33.9
       '<p class="testo fioco">Casa = la squadra di casa nelle partite in casa; ospite = l\'ospite nelle partite fuori; solo questo ' +
       "campionato, stagione in corso. Per il campionato: fatti = gol di casa, subiti = gol dell'ospite, vinte/pari/perse = 1/X/2." +
+      // v36.6 (richiesta dell'utente): senza partite in questo campionato, la stagione dove la squadra ha giocato di più
+      (s.casa.stagione_lega ? " <b>Casa: nessuna partita in questo campionato, numeri della stagione in " + esc(s.casa.stagione_lega) + ".</b>" : "") +
+      (s.fuori.stagione_lega ? " <b>Ospite: nessuna partita in questo campionato, numeri della stagione in " + esc(s.fuori.stagione_lega) + ".</b>" : "") +
       ((c.n || 0) < 10 || (f.n || 0) < 10 ? " Con meno di 10 partite i numeri dicono poco." : "") +
       " Solo informazione: lo storico non prevede meglio di Pinnacle.</p>";
     function ultime(titolo, sq) {
