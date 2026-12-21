@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "36.6";
+  var VERSIONE_APP = "36.7";
 
   var stato = {
     dati: null,
@@ -2502,7 +2502,15 @@
       nota: "Dal vivo, se al 60' la casa è avanti di un gol: 1 finale (esce quasi 9 volte su 10).\nQuota minima 1,15." },
     { id: "ospite70", nome: "ospite avanti al 70'", f: {   // ospite avanti di 1 al 70': vince l'ospite 81,2/80,7% (base 73%), ~6 al giorno
       pSto: JSON.stringify([sto("ot", "v", 7, 10)]) },
-      nota: "Dal vivo, se al 70' l'ospite è avanti di un gol: 2 finale (esce 8 volte su 10).\nQuota minima 1,24." }
+      nota: "Dal vivo, se al 70' l'ospite è avanti di un gol: 2 finale (esce 8 volte su 10).\nQuota minima 1,24." },
+    // v36.7 (scelta dell'utente): risultato esatto 0-0 prima del via. Ricerca del 21/12/2026 (archivio, scelto sul 2025 e
+    // controllato sul 2026, solo criteri che l'app ha): 20,4/21,3% (base 8,9/8,5%), 2.686 partite nel 2026 (~7 al giorno).
+    // Gli altri risultati esatti non reggono sul 2026 (1-0 17,3 → 13,5%, 1-1 15,8 → 11,4%). Senza quote dei bookmaker sugli esatti
+    // nell'archivio: non si sa quanto spesso Bet365 paga sopra la minima
+    { id: "esatto00", nome: "risultato esatto 0-0", f: { pMaschili: 1,
+      pSto: JSON.stringify([stoMax("cl", "mt", 1.9, 10), sto("ct", "x", 2, 10), stoMax("ct", "mf", 1.6, 10)]) },
+      nota: "Risultato esatto 0-0, prima del via: campionato da pochi gol e una casa che segna poco e pareggia (esce 1 volta su 5).\n" +
+        "Quota minima 4,90.\nÈ un colpo raro per natura: anche quando il filtro funziona se ne perdono 4 su 5. Senza femminili e coppe." }
   ];
   function filtriSalvati() {
     try { var v = JSON.parse(localStorage.getItem("palFiltri") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
