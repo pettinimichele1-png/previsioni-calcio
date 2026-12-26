@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "36.8";
+  var VERSIONE_APP = "36.9";
 
   var stato = {
     dati: null,
@@ -2125,10 +2125,38 @@
     t = String(t || "").toLowerCase();
     return t.normalize ? t.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : t;
   }
-  // in corso: iniziata da meno di 2 ore e un quarto e senza risultato (v28.3)
+  // in corso: iniziata da meno di 2 ore e un quarto e senza risultato (v28.3); dalla v36.9 col risultato dal vivo, se c'e'
   function palInCorso(m) {
+    var v = liveDi(m);
+    if (v) return LIVE_IN_CORSO.indexOf(v.s) >= 0;
     var t = data(m.inizio).getTime(), ora = Date.now();
     return !m.risultato && t <= ora && ora < t + 135 * 60000;
+  }
+  // v36.9 (richiesta dell'utente): risultati dal vivo (live.json, da ~/archivio_quote/live.py ogni minuto dalle 9 all'una)
+  var LIVE_IN_CORSO = ["1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT", "SUSP"];
+  var LIVE_FINITA = ["FT", "AET", "PEN"];
+  function liveDi(m) {
+    var l = stato.live;
+    if (!l || !l.partite || !l.partite[m.id] || Date.now() - data(l.generato).getTime() > 20 * 60000) return null;
+    var v = l.partite[m.id];
+    return LIVE_IN_CORSO.indexOf(v.s) >= 0 || LIVE_FINITA.indexOf(v.s) >= 0 ? v : null;
+  }
+  function liveTesto(v) {
+    var g = v.g[0] + "-" + v.g[1];
+    if (v.s === "HT") return "INTERVALLO " + g;
+    if (v.s === "BT") return "PAUSA SUPPL. " + g;
+    if (v.s === "P") return "RIGORI " + g;
+    if (v.s === "SUSP" || v.s === "INT") return "SOSPESA " + g;
+    if (LIVE_FINITA.indexOf(v.s) >= 0) return "FINITA " + g;
+    return g + " · " + (v.m != null ? v.m + (v.x ? "+" + v.x : "") + "'" : "in corso");
+  }
+  function liveBadge(m) {
+    var v = liveDi(m);
+    if (!v) return palInCorso(m) ? '<span class="badge">IN CORSO</span>' : "";
+    return '<span class="badge ' + (LIVE_FINITA.indexOf(v.s) >= 0 ? "uff" : "vivo") + '">' + esc(liveTesto(v)) + "</span>";
+  }
+  function liveGol(v) {
+    return (v.gol || []).map(function (x) { return x[0] + "' " + (x[1] ? "ospite" : "casa"); }).join(" · ");
   }
   // un menu a tendina dei filtri (v28.2, richiesta dell'utente al posto delle righe di pulsanti)
   function tendina(campo, etichetta, opzioni, largo) {
@@ -2881,7 +2909,8 @@
   function rigaOggi(i, m, esito, q, p, href) {
     var d = data(m.inizio);
     return '<a class="oggi-riga" href="' + href + '"><span class="oggi-n">' + i + "</span>" +
-      '<span class="oggi-partita"><small>' + oraConGiorno(d) + " · " + esc(etichettaLega(m.campionato)) + "</small>" +
+      '<span class="oggi-partita"><small>' + (liveDi(m) ? '<span class="vivo-testo">' + esc(liveTesto(liveDi(m))) + "</span> · " : oraConGiorno(d) + " · ") +   // v36.9
+      esc(etichettaLega(m.campionato)) + "</small>" +
       "<b>" + esc(m.casa) + "</b><b>" + esc(m.fuori) + "</b></span>" +
       '<span class="oggi-esito"><small>' + esc(esito) + "</small><b>" + (q ? quota(q) : "–") + "</b>" +
       (p != null ? "<i>" + pct(p) + "</i>" : "") + "</span></a>";
@@ -3126,6 +3155,7 @@
       html += '<div class="vuoto"><h3>Nessuna partita</h3>Con questi filtri non ci sono partite con le quote di Pinnacle.' +
               '<br><button data-pazzera="1">Mostra tutto</button></div>';
     }
+    html += sezioneInCorso(conPin.concat(stato.pal.senza_pinnacle || []), etichetteDi);   // v36.9
     if (stato.pEtich && filtrate.length) html += tendinaEtich(sc);   // v36.2 (senza partite è sopra il messaggio)
     // v36.1 (richiesta dell'utente): con "solo partite con un filtro", finché lo storico non è arrivato si vedono solo i filtri sulle quote
     if (stato.pEtich && !stato.sto && filtrate.length) {
@@ -3166,8 +3196,7 @@
         html += '<a class="partita carta' + (x.quasi || (stato.pEtich && !nomiF.length && qd.length) ? " pal-quasi" : "") + '" ' + (segna ? 'id="pal-adesso" ' : "") + 'href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
           '<div class="riga"><div class="ora"><b>' + (ordinato ? esc(dataBreve(data(m.inizio))) + " " : "") + oraDi(data(m.inizio)) +
           "</b><span>" + esc(etichetta(m.campionato)) + "</span></div>" +
-          '<div class="etichette">' + (r ? '<span class="badge uff">FINITA ' + r[0] + "-" + r[1] + "</span>" :
-                                       palInCorso(m) ? '<span class="badge">IN CORSO</span>' : "") +
+          '<div class="etichette">' + (r ? '<span class="badge uff">FINITA ' + r[0] + "-" + r[1] + "</span>" : liveBadge(m)) +
           (m.value_bet ? '<span class="tag-valore">VALUE BET</span>' : "") + stellina(m.id, pref) + "</div></div>" +
           '<div class="riga"><div class="squadre"><span>' + esc(m.casa) + "</span><span>" + esc(m.fuori) + "</span></div>" +
           (m.senza_pin ? "" : '<div class="pillole">' + ["1", "X", "2"].map(function (k) {
@@ -3185,6 +3214,30 @@
       html += "</section>";
     });
     return html + "</div>" + barraHtml;
+  }
+
+  // v36.9 (richiesta dell'utente): in cima al Palinsesto le partite dei filtri che si stanno giocando, col risultato dal vivo
+  function sezioneInCorso(tutte, etichetteDi) {
+    if (!stato.sto || !stato.live) return "";
+    var vive = tutte.filter(function (m) {
+      var v = liveDi(m);
+      return v && LIVE_IN_CORSO.indexOf(v.s) >= 0 && etichetteDi(m).length;
+    }).sort(function (a, b) { return data(a.inizio) - data(b.inizio); });
+    if (!vive.length) return "";
+    var aperta = aperto("pal-incorso", true);
+    var html = '<section class="sezione carta pal-incorso' + (aperta ? " aperta" : "") + '"><button class="sezione-testa" data-tog="pal-incorso" aria-expanded="' +
+      aperta + '"><span class="sezione-nome">In corso, partite dei filtri</span><span class="sezione-sunto">' + vive.length +
+      (vive.length === 1 ? " partita" : " partite") + " · aggiornato alle " + oraDi(data(stato.live.generato)) + "</span>" +
+      icona(aperta ? "su" : "giu", "freccia") + "</button>";
+    if (aperta) {
+      html += '<div class="sezione-corpo">' + vive.map(function (m) {
+        var v = liveDi(m);
+        return '<a class="incorso-riga" href="#/palinsesto/' + encodeURIComponent(m.id) + '"><span class="badge vivo">' + esc(liveTesto(v)) +
+          '</span><span class="incorso-sq"><b>' + esc(m.casa) + " – " + esc(m.fuori) + "</b><small>" +
+          etichetteDi(m).map(esc).join(" · ") + (v.gol && v.gol.length ? " · gol " + esc(liveGol(v)) : "") + "</small></span></a>";
+      }).join("") + "</div>";
+    }
+    return html + "</section>";
   }
 
   // ---------------------------------------------------------------
@@ -3575,6 +3628,13 @@
     if (r) {
       html += '<section class="riquadro carta"><span class="etichetta">Finita</span><div class="verdetto">' + r[0] + " – " + r[1] + "</div>" +
         (r[2] != null ? '<p class="testo fioco">Primo tempo ' + r[2] + " – " + r[3] + "</p>" : "") + "</section>";
+    } else if (liveDi(m)) {   // v36.9
+      var lv = liveDi(m);
+      html += '<section class="riquadro carta"><span class="etichetta">' + (LIVE_FINITA.indexOf(lv.s) >= 0 ? "Finita" : "Dal vivo") +
+        '</span><div class="verdetto">' + esc(liveTesto(lv)) + "</div>" +
+        (lv.ht && lv.s !== "1H" && lv.s !== "HT" ? '<p class="testo fioco">Primo tempo ' + lv.ht[0] + " – " + lv.ht[1] + "</p>" : "") +
+        (lv.gol && lv.gol.length ? '<p class="testo fioco">Gol: ' + esc(liveGol(lv)) + "</p>" : "") +
+        '<p class="testo fioco">Aggiornato alle ' + oraDi(data(lv.agg)) + " (circa 1-2 minuti di ritardo)</p></section>";
     } else if (palInCorso(m)) {
       html += '<div class="riga-chip stretta"><span class="badge">IN CORSO</span></div>';
     }
@@ -4563,7 +4623,7 @@
       .catch(function () {});
   }
   function caricaPalinsesto(apertura) {
-    var lista = [caricaJson("palinsesto.json", "pal"), caricaJson("valuebet.json", "vb")];   // v29.9: niente movimenti.json
+    var lista = [caricaJson("palinsesto.json", "pal"), caricaJson("valuebet.json", "vb"), caricaJson("live.json", "live")];   // v29.9: niente movimenti.json; v36.9 live
     // v28.4: andamento e registro si scaricano solo quando servono, poi si tengono aggiornati
     if (stato.and) lista.push(caricaJson("andamento.json", "and"));
     if (stato.verF) lista.push(caricaJson("verifica_filtri.json", "verF"));   // v34.7
@@ -4607,6 +4667,21 @@
     carica(true);
   });
   setInterval(function () { if (document.visibilityState === "visible") carica(); }, 5 * 60 * 1000);
+  // v36.9: nel Palinsesto il risultato dal vivo si riscarica ogni minuto (solo se c'e' una partita in corso)
+  setInterval(function () {
+    var h = location.hash || "#/";
+    if (document.visibilityState !== "visible" || !stato.pal || !(h === "#/" || h.indexOf("#/palinsesto") === 0)) return;
+    var conta = 0;
+    (stato.pal.partite || []).concat(stato.pal.senza_pinnacle || []).forEach(function (m) {
+      var t = data(m.inizio).getTime();
+      if (!m.risultato && t <= Date.now() && Date.now() < t + 150 * 60000) conta++;
+    });
+    if (!conta) return;
+    caricaJson("live.json", "live").then(function () {
+      var h2 = location.hash || "#/";
+      if (h2 === "#/palinsesto") aggiornaPalinsesto(); else ridisegnaFermo();
+    });
+  }, 60 * 1000);
   // in Live le partite passano da "all'intervallo adesso" a "analizzate prima"
   // col tempo: si ridisegna ogni mezzo minuto mentre c'e' una partita in pausa
   setInterval(function () {

@@ -716,3 +716,11 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 .pal-etich-scelta { padding: 10px 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }   /* v36.2 */
 .pal-etich-testa { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; color: var(--testo); font: inherit; font-size: 14px; padding: 0; text-align: left; cursor: pointer; }
 .pal-etich-scelta .pal-spiega { margin: 0; }
+/* v36.9: risultati dal vivo */
+.badge.vivo { background: #c62828; color: #fff; }
+.vivo-testo { color: #e53935; font-weight: 800; }
+.pal-incorso { margin-bottom: 12px; }
+.incorso-riga { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--linea, rgba(127,127,127,.2)); color: inherit; text-decoration: none; }
+.incorso-riga:first-child { border-top: 0; }
+.incorso-sq { display: flex; flex-direction: column; min-width: 0; }
+.incorso-sq small { color: var(--testo2); }
