@@ -791,3 +791,14 @@ details.info > p { margin: 4px 0 0; }
 .rias-cella i { font-style: normal; font-size: 12px; color: var(--testo3); }
 .rias-filtri { display: flex; flex-wrap: wrap; gap: 6px; }
 .rias-nota { margin: 0; font-size: 12px; color: var(--testo3); }
+/* v37.5: pannello dei filtri a sezioni */
+.psez { border-bottom: 1px solid var(--linea); }
+.psez:last-child { border-bottom: 0; }
+.psez-testa { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 2px; background: none; border: 0; color: var(--testo); font: inherit; text-align: left; cursor: pointer; }
+.psez-nome { font-size: 15px; font-weight: 700; flex: none; }
+.psez-sunto { flex: 1; min-width: 0; text-align: right; font-size: 13px; color: var(--testo3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psez.aperta .psez-sunto { color: var(--turchese); }
+.psez-testa .ic { width: 18px; height: 18px; flex: none; color: var(--testo3); }
+.psez-corpo { padding: 0 2px 14px; display: flex; flex-direction: column; gap: 12px; }
+.pronti-gruppo { flex-basis: 100%; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--testo3); margin-top: 6px; }
+.pronti-gruppo:first-child { margin-top: 0; }

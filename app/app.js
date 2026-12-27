@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "37.4";
+  var VERSIONE_APP = "37.5";
 
   var stato = {
     dati: null,
@@ -2664,11 +2664,38 @@
     return v;
   }
   function filtroCorrente() { var f = {}; CAMPI_FILTRO.forEach(function (c) { f[c] = stato[c]; }); return f; }
+  // v37.5: i filtri pronti divisi per momento della giocata
+  var GRUPPI_PRONTI = [["Prima del via", ["pochi_gol", "gol", "over05_1t", "over15_1t", "over35", "casa", "ospite", "under25", "esatto00"]],
+                       ["All'intervallo", ["over15_2t", "over15_2t_f", "over15_2t_q", "int_casa", "int_ospite"]],
+                       ["Dal vivo", ["gol30", "o25_10", "casa60", "ospite70", "gol75", "pareggio", "pareggio_f"]]];
+  function suntoSezione(k) {
+    var acc = filtriAccesi();
+    function di(re) { return acc.filter(function (a) { return re.test(a[0]); }).map(function (a) { return a[1]; }); }
+    var v;
+    if (k === "pronti") {
+      var sc = filtroScelto();
+      return sc ? esc(sc.nome) : acc.length ? "combinazione tua" : "nessuno";
+    }
+    if (k === "partite") v = di(/^(pOra|pLega|pMaschili)/);
+    else if (k === "quote") v = di(/^(pMercato|pEsito|quota|prob|q:)/);
+    else if (k === "sto") { v = di(/^sto:/); return v.length ? v.length + (v.length === 1 ? " criterio" : " criteri") : "nessuno"; }
+    else if (k === "ordine") return esc(nomeOpzione(P_ORDINI, stato.pOrdine).toLowerCase());
+    return v.length ? esc(v.length > 2 ? v.length + " filtri" : v.join(" · ")) : "nessuno";
+  }
   function rigaPronti() {
-    var salvati = filtriSalvati();
-    var h = FILTRI_PRONTI.map(function (x) {
+    var salvati = filtriSalvati(), messi = {};
+    var h = GRUPPI_PRONTI.map(function (g) {
+      var voci = FILTRI_PRONTI.filter(function (x) { return g[1].indexOf(x.id) >= 0; });
+      voci.forEach(function (x) { messi[x.id] = 1; });
+      return voci.length ? '<div class="pronti-gruppo">' + esc(g[0]) + "</div>" + voci.map(function (x) {
+        return '<button class="chip' + (filtroUguale(x.f) ? " attivo" : "") + '" data-ppreset="' + x.id + '">' + esc(x.nome) + "</button>";
+      }).join("") : "";
+    }).join("");
+    var altri = FILTRI_PRONTI.filter(function (x) { return !messi[x.id]; });   // filtri nuovi non ancora in un gruppo
+    if (altri.length) h += '<div class="pronti-gruppo">Altri</div>' + altri.map(function (x) {
       return '<button class="chip' + (filtroUguale(x.f) ? " attivo" : "") + '" data-ppreset="' + x.id + '">' + esc(x.nome) + "</button>";
     }).join("");
+    if (salvati.length) h += '<div class="pronti-gruppo">I miei filtri</div>';
     h += salvati.map(function (x) {
       return '<span class="pal-salvato' + (filtroUguale(x.f) ? " attivo" : "") + '"><button data-ppreset="' + esc(x.id) + '">★ ' + esc(x.nome) +
         '</button><button class="pal-avvisa' + (x.avvisa ? " acceso" : "") + '" data-pavvisa="' + esc(x.id) + '" aria-pressed="' + !!x.avvisa +
@@ -2855,22 +2882,33 @@
     html = html.replace('<div class="pal-riga">', function (x) { return chip + x; });
     if (stato.pPannello) {
       var opEsiti = [["tutti", "Tutti gli esiti"]].concat(esitiDelMercato().map(function (x) { return [x, x]; }));
+      // v37.5 (richiesta dell'utente, pannello meno incasinato): sezioni chiuse con scritto cosa è acceso, una aperta alla volta
+      var aperta = stato.pSez === undefined ? "pronti" : stato.pSez;
+      var sezP = function (k, titolo, corpo) {
+        var on = aperta === k;
+        return '<div class="psez' + (on ? " aperta" : "") + '"><button class="psez-testa" data-psez="' + k + '" aria-expanded="' + on + '">' +
+          '<span class="psez-nome">' + titolo + '</span><span class="psez-sunto" data-agg="sunto-' + k + '">' + suntoSezione(k) + "</span>" +
+          icona(on ? "su" : "giu") + "</button>" + (on ? '<div class="psez-corpo">' + corpo() + "</div>" : "") + "</div>";
+      };
       pannello = '<div class="pal-pannello"><div class="pal-scorre">' +
-        '<div class="tendine">' + tendina("pOrdine", "Ordina per", P_ORDINI) + "</div>" +   // v37.2: in cima (anche "più gol nel finale")
-        '<div class="pal-barre-titolo">Filtri pronti e salvati</div><div class="pal-pronti" data-agg="pronti">' + rigaPronti() + "</div>" +
-        // v34.9: la verifica dei filtri è nella barra in basso ("Verifica"), non più qui (scelta dell'utente)
-        '<div class="tendine">' +
-        tendina("pMercato", "Mercato", opMerc) + tendina("pEsito", "Esito", opEsiti) +
-        tendina("pOra", "Orario", P_ORE) +
-        tendina("pLega", "Campionati (se ne possono scegliere più, uno alla volta)", opLeghe, true) + "</div>" +
-        '<div class="pal-barre"><div class="pal-barre-titolo">Quota</div>' + barra("pQmin", 0, Q_ULTIMO - 1, "Minima") +
-        barra("pQmax", 1, Q_ULTIMO, "Massima") +
-        '<div class="pal-barre-titolo">Probabilità</div>' + barra("pPmin", 0, 95, "Minima") + barra("pPmax", 5, 100, "Massima") +
-        "</div>" + '<p class="pal-spiega">Restano le partite con almeno un esito che rispetta tutti i filtri insieme; sotto ogni ' +
-        "partita gli esiti che passano. Per la doppia chance conta la quota giusta.</p>" +
-        '<div class="pal-barre" data-agg="sto">' + stoPannello() + "</div>" +
-        '<div class="pal-barre" data-agg="quote">' + (stato.pQuoteHtml || "") + "</div></div>" +
-        '<div class="pal-azioni"><button class="chip leggero" data-psalva="1">Salva filtro</button>' +
+        sezP("pronti", "Filtri pronti", function () { return '<div class="pal-pronti" data-agg="pronti">' + rigaPronti() + "</div>"; }) +
+        sezP("partite", "Orario e campionati", function () {
+          return '<div class="tendine">' + tendina("pOra", "Orario", P_ORE) +
+            tendina("pLega", "Campionati (se ne possono scegliere più, uno alla volta)", opLeghe, true) + "</div>";
+        }) +
+        sezP("quote", "Quote e mercati", function () {
+          return '<div class="tendine">' + tendina("pMercato", "Mercato", opMerc) + tendina("pEsito", "Esito", opEsiti) + "</div>" +
+            '<div class="pal-barre"><div class="pal-barre-titolo">Quota</div>' + barra("pQmin", 0, Q_ULTIMO - 1, "Minima") +
+            barra("pQmax", 1, Q_ULTIMO, "Massima") +
+            '<div class="pal-barre-titolo">Probabilità</div>' + barra("pPmin", 0, 95, "Minima") + barra("pPmax", 5, 100, "Massima") +
+            "</div>" + '<p class="pal-spiega">Restano le partite con almeno un esito che rispetta tutti i filtri insieme; sotto ogni ' +
+            "partita gli esiti che passano. Per la doppia chance conta la quota giusta.</p>" +
+            '<div class="pal-barre" data-agg="quote">' + (stato.pQuoteHtml || "") + "</div>";
+        }) +
+        sezP("sto", "Storico delle squadre", function () { return '<div class="pal-barre" data-agg="sto">' + stoPannello() + "</div>"; }) +
+        sezP("ordine", "Ordina per", function () { return '<div class="tendine">' + tendina("pOrdine", "Ordina per", P_ORDINI, true) + "</div>"; }) +
+        "</div>" +
+        '<div class="pal-azioni"><button class="chip leggero" data-psalva="1">Salva come mio filtro</button>' +
         '<button class="chip leggero" data-pazzera="1">Azzera</button>' +
         '<button class="chip attivo" data-ppannello="1">Fatto</button></div></div>';
     }
@@ -4715,6 +4753,11 @@
       aggiornaPalinsesto();
     }
     else if (el.hasAttribute("data-ptogli")) { togliFiltro(el.getAttribute("data-ptogli")); aggiornaPalinsesto(); }
+    else if (el.hasAttribute("data-psez")) {   // v37.5: una sezione del pannello alla volta
+      var ks = el.getAttribute("data-psez"), ap = stato.pSez === undefined ? "pronti" : stato.pSez;
+      stato.pSez = ap === ks ? null : ks;
+      ridisegnaFermo();
+    }
     else if (el.hasAttribute("data-pfinale")) { stato.pFinale = el.getAttribute("data-pfinale"); ridisegnaFermo(); }   // v37.0
     else if (el.hasAttribute("data-tog")) {
       var tk = el.getAttribute("data-tog");
