@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "37.1";
+  var VERSIONE_APP = "37.2";
 
   var stato = {
     dati: null,
@@ -2197,7 +2197,8 @@
                  3.50, 4.00, 5.00, 6.00, 8.00, 10, 15, 20, 0];
   var Q_ULTIMO = Q_PASSI.length - 1;
   var P_ORDINI = [["ora", "Per orario"], ["prob", "Dalla più probabile"], ["qbassa", "Dalla quota più bassa"],
-                  ["qalta", "Dalla quota più alta"]];
+                  ["qalta", "Dalla quota più alta"],
+                  ["fin36", "Più gol nel finale del 1° tempo"], ["fin76", "Più gol nel finale della partita"]];   // v37.2: al posto della sezione
   function testoQuotaPasso(i) { return i >= Q_ULTIMO ? "nessun limite" : quota(Q_PASSI[i]); }
   function filtroAttivo() {
     return stato.pMercato !== "tutti" || stato.pEsito !== "tutti" || stato.pQmin > 0 || stato.pQmax < Q_ULTIMO || stato.pPmin > 0 || stato.pPmax < 100;
@@ -2852,11 +2853,12 @@
     if (stato.pPannello) {
       var opEsiti = [["tutti", "Tutti gli esiti"]].concat(esitiDelMercato().map(function (x) { return [x, x]; }));
       pannello = '<div class="pal-pannello"><div class="pal-scorre">' +
+        '<div class="tendine">' + tendina("pOrdine", "Ordina per", P_ORDINI) + "</div>" +   // v37.2: in cima (anche "più gol nel finale")
         '<div class="pal-barre-titolo">Filtri pronti e salvati</div><div class="pal-pronti" data-agg="pronti">' + rigaPronti() + "</div>" +
         // v34.9: la verifica dei filtri è nella barra in basso ("Verifica"), non più qui (scelta dell'utente)
         '<div class="tendine">' +
         tendina("pMercato", "Mercato", opMerc) + tendina("pEsito", "Esito", opEsiti) +
-        tendina("pOra", "Orario", P_ORE) + tendina("pOrdine", "Ordine", P_ORDINI) +
+        tendina("pOra", "Orario", P_ORE) +
         tendina("pLega", "Campionati (se ne possono scegliere più, uno alla volta)", opLeghe, true) + "</div>" +
         '<div class="pal-barre"><div class="pal-barre-titolo">Quota</div>' + barra("pQmin", 0, Q_ULTIMO - 1, "Minima") +
         barra("pQmax", 1, Q_ULTIMO, "Massima") +
@@ -3105,13 +3107,17 @@
     }
     if (stato.pEtich && !criteri.length) senzaPin = filtrate.filter(function (x) { return x.m.senza_pin; }).length;   // v34.2
     var ordinato = stato.pOrdine !== "ora";
+    var finale = stato.pOrdine === "fin36" ? 0 : stato.pOrdine === "fin76" ? 1 : -1;   // v37.2
     function chiaveOrdine(x) {
+      if (finale >= 0) { var v = valoreFinale(x.m, finale); return v ? v.v : -1; }
       var p = x.m.pin;
       if (!p) return stato.pOrdine === "qbassa" ? 99 : -1;   // v33.9: senza Pinnacle in fondo
       if (stato.pOrdine === "prob") return x.scelti.length ? x.scelti[0].p : Math.max(p["1"], p["X"], p["2"]);
       if (stato.pOrdine === "qbassa") return x.scelti.length ? x.scelti[0].qf : Math.min(p.q1 || 99, p.qX || 99, p.q2 || 99);
       return x.scelti.length ? x.scelti[0].qf : Math.max(p.q1 || 0, p.qX || 0, p.q2 || 0);
     }
+    // v37.2: nella classifica dei gol nel finale solo le partite non iniziate con i dati delle due squadre
+    if (finale >= 0 && stato.sto) filtrate = filtrate.filter(function (x) { return valoreFinale(x.m, finale); });
     if (ordinato) {
       var cresc = stato.pOrdine === "qbassa";
       filtrate.sort(function (a, b) { return cresc ? chiaveOrdine(a) - chiaveOrdine(b) : chiaveOrdine(b) - chiaveOrdine(a); });
@@ -3126,7 +3132,7 @@
 
     var agg = stato.pal.generato ? oraDi(data(stato.pal.generato)) : "";
     var n = filtrate.length - quasi.length;
-    var html = testa("Palinsesto", "Quote Pinnacle · aggiornato alle " + agg + " · " + n + (n === 1 ? " partita" : " partite") +
+    var html = testa("Partite", "Quote Pinnacle · aggiornato alle " + agg + " · " + n + (n === 1 ? " partita" : " partite") +
                      (quasi.length ? " + " + quasi.length + " quasi dentro" : "") +
                      (senzaPin ? " (" + senzaPin + " senza Pinnacle)" : "") +
                      (criteri.length && stato.sto && senzaSto ? " · " + senzaSto + " senza storico escluse" : ""));
@@ -3169,7 +3175,6 @@
               '<br><button data-pazzera="1">Mostra tutto</button></div>';
     }
     html += sezioneInCorso(conPin.concat(stato.pal.senza_pinnacle || []), etichetteDi);   // v36.9
-    html += sezioneFinali(conPin.concat(stato.pal.senza_pinnacle || []));   // v37.0
     if (stato.pEtich && filtrate.length) html += tendinaEtich(sc);   // v36.2 (senza partite è sopra il messaggio)
     // v36.1 (richiesta dell'utente): con "solo partite con un filtro", finché lo storico non è arrivato si vedono solo i filtri sulle quote
     if (stato.pEtich && !stato.sto && filtrate.length) {
@@ -3182,7 +3187,18 @@
       html += '<section class="gruppo"><div class="gruppo-testa"><h2>' + (g.k === "ordine" ? esc(nomeOpzione(P_ORDINI, stato.pOrdine)) : esc(titoloGiorno(g.k))) +
               "</h2><span>" + g.partite.length + (g.partite.length === 1 ? " partita" : " partite") + "</span></div>";
       var fasciaPrima = null;
-      g.partite.forEach(function (x) {
+      // v37.2 (richiesta dell'utente, meno confusione): le partite finite del giorno raccolte in una riga che si apre
+      var visibili = g.partite;
+      if (!ordinato && !cerca) {
+        var finite = g.partite.filter(function (y) { return y.m.risultato; }).length, kf = "pal-finite-" + g.k;
+        if (finite) {
+          var af = aperto(kf, false);
+          html += '<button class="pal-finite" data-tog="' + esc(kf) + '" aria-expanded="' + af + '">' + (af ? "Nascondi le " : "Mostra le ") +
+            finite + (finite === 1 ? " partita finita" : " partite finite") + icona(af ? "su" : "giu") + "</button>";
+          if (!af) visibili = g.partite.filter(function (y) { return !y.m.risultato; });
+        }
+      }
+      visibili.forEach(function (x) {
         var segna = !ordinato && !adessoTrovato && !x.m.risultato && (palInCorso(x.m) || data(x.m.inizio).getTime() > Date.now());
         if (segna) adessoTrovato = true;
         var m = x.m, p = m.pin || {}, r = m.risultato;
@@ -3190,7 +3206,7 @@
         if (!ordinato) {
           var f = fasciaOra(data(m.inizio));
           if (f !== fasciaPrima) {
-            var quante = g.partite.filter(function (y) { return fasciaOra(data(y.m.inizio)) === f; }).length;
+            var quante = visibili.filter(function (y) { return fasciaOra(data(y.m.inizio)) === f; }).length;
             html += '<div class="fascia-ora"><span>' + esc(nomeFasciaOra(f)) + "</span><span>" + quante + "</span></div>";
             fasciaPrima = f;
           }
@@ -3220,6 +3236,10 @@
           (sotto ? '<div class="pal-sotto">' + sotto + "</div>" : "") +
           (x.quasi ? '<div class="pal-sotto"><span class="pal-esito sto-val">' + esc(x.quasi) + "</span></div>" : "") +
           (x.sto && x.sto.length ? '<div class="pal-sotto">' + x.sto.map(function (t) { return '<span class="pal-esito sto-val">' + esc(t) + "</span>"; }).join("") + "</div>" : "") +
+          (finale >= 0 && valoreFinale(m, finale) ? (function (vf) {   // v37.2
+            return '<div class="pal-sotto"><span class="pal-esito sto-val">Gol ' + (finale ? "dal 76'" : "dal 36' al 45'") + " <b>" + Math.round(vf.v) +
+              "%</b> · casa " + vf.a + "% · ospite " + vf.b + "%" + (vf.l != null ? " · camp. " + Math.round(vf.l) + "%" : "") + "</span></div>";
+          })(valoreFinale(m, finale)) : "") +
           (nomiF.length || qd.length || m.senza_pin ? '<div class="pal-sotto pal-filtri">' + nomiF.map(function (t) { return '<span class="pal-filtro">' + esc(t) + "</span>"; }).join("") +
             qd.map(function (q) { return '<span class="pal-filtro quasi" title="' + esc(q.t) + '">≈ ' + esc(q.nome) + " (quasi, +" + q.piu + "%)</span>"; }).join("") +
             (m.senza_pin ? '<span class="pal-filtro senza">senza quota Pinnacle</span>' : "") + "</div>" : "") +
@@ -3257,7 +3277,15 @@
   // v37.0 (richiesta dell'utente): classifica delle partite non iniziate con più gol nel finale del 1° tempo (dal 36') o della
   // partita (dal 76'): media delle % delle due squadre (ultime 10 con i minuti dei gol, tutte le competizioni), almeno 6 a testa
   var FINALI_MIN = 6, FINALI_QUANTE = 20;
-  function sezioneFinali(tutte) {
+  // v37.2: gol nel finale di una partita non iniziata (null se mancano i dati): media delle due squadre, % del campionato
+  function valoreFinale(m, i) {
+    var s = stato.sto && stato.sto.partite && stato.sto.partite[m.id];
+    if (!s || m.risultato || data(m.inizio).getTime() <= Date.now()) return null;
+    if ((s.casa.tm || []).length < FINALI_MIN || (s.fuori.tm || []).length < FINALI_MIN) return null;
+    var a = percFinali(s.casa.tm, i), b = percFinali(s.fuori.tm, i), l = s.campionato || {};
+    return { a: a, b: b, v: (a + b) / 2, l: i ? (l.nm >= STO_CAMP_MIN ? l.g76 : null) : (l.nf >= STO_CAMP_MIN ? l.g36 : null) };
+  }
+  function sezioneFinali(tutte) {   // v37.0, non più mostrata dalla v37.2 (la classifica è l'ordine "più gol nel finale")
     if (!stato.sto || !stato.sto.partite) return "";
     var i = stato.pFinale === "f76" ? 1 : 0, adesso = Date.now(), visti = {};
     var righe = [];
@@ -4507,6 +4535,7 @@
     if (["pGiorno", "pLega", "pOra", "pMercato", "pEsito", "pOrdine"].indexOf(campo) < 0) return;
     if (campo === "pLega") { scegliLega(el.value); aggiornaPalinsesto(); return; }
     stato[campo] = el.value;
+    if (campo === "pOrdine" && /^fin/.test(el.value)) stato.pGiorno = "tutti";   // v37.2: la classifica guarda tutti i giorni
     aggiornaPalinsesto();
   });
 

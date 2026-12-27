@@ -738,3 +738,6 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 .altro-voce b { font-size: 16px; }
 .altro-voce small { color: var(--grigio); font-size: 13px; }
 .altro-voce .ic { width: 18px; height: 18px; flex: none; color: var(--grigio); }
+/* v37.2: partite finite raccolte */
+.pal-finite { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 0 0 10px; padding: 10px; border-radius: 12px; border: 1px dashed var(--bordo); background: transparent; color: var(--grigio); font: inherit; font-size: 14px; cursor: pointer; }
+.pal-finite .ic { width: 16px; height: 16px; }
