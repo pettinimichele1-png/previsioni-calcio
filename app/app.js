@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "37.0";
+  var VERSIONE_APP = "37.1";
 
   var stato = {
     dati: null,
@@ -2041,15 +2041,28 @@
   }
 
   // v22.3: tolta "Sulla carta" (la prova delle giocate di valore): resta il modello
+  // v37.1 (richiesta dell'utente): le pagine fuori dalla barra, raccolte in una
+  var ALTRO = [["#/oggi", "Oggi", "Partite in corso, preferite e da giocare oggi"],
+               ["#/valuebet", "Value bet", "Siti italiani sopra il prezzo giusto di Pinnacle, segnali e ritardi"],
+               ["#/livevb", "Live VB", "Value bet all'intervallo"],
+               ["#/live", "Analisi intervallo", "Le partite in pausa e cosa può succedere nel 2° tempo"],
+               ["#/partite", "Partite del modello", "Le previsioni del nostro modello"],
+               ["#/giocate", "Giocate", "Alta probabilità, quota alta, quota 1000, sistemi"],
+               ["#/verifica", "Il modello", "Come sta andando il nostro modello"]];
+  function vistaAltro() {
+    return testa("Altro", "Le altre pagine dell'app") + '<div class="corpo"><section class="carta altro-lista">' +
+      ALTRO.map(function (x) {
+        return '<a class="altro-voce" href="' + x[0] + '"><span><b>' + esc(x[1]) + "</b><small>" + esc(x[2]) + "</small></span>" +
+          icona("destra", "freccia") + "</a>";
+      }).join("") + '</section><p class="nota-piccola">App versione ' + VERSIONE_APP + "</p></div>";
+  }
   function vistaRisultati() {
     // v34.7 (richiesta dell'utente): accanto al modello la verifica dei filtri pronti (verifica_filtri.json, da
     // ~/archivio_quote/traccia_filtri.py)
+    // v37.1: i filtri hanno il loro pulsante nella barra (#/filtri), il modello è in Altro (#/verifica): niente schede
     var filtri = stato.risultati === "filtri";
-    var schede = '<div class="riga-chip">' + [["modello", "Il modello"], ["filtri", "Filtri"]].map(function (x) {
-      var on = (x[0] === "filtri") === filtri;
-      return '<button class="chip' + (on ? " attivo" : "") + '" data-risultati="' + x[0] + '" aria-pressed="' + on + '">' + x[1] + "</button>";
-    }).join("") + "</div>";
-    return testa("Risultati", filtri ? "Come vanno i filtri pronti" : "Come sta andando il nostro modello") + avvisoFuoriLinea() + schede +
+    return testa(filtri ? "Filtri" : "Il modello", filtri ? "Come stanno andando i filtri pronti" : "Come sta andando il nostro modello") +
+      avvisoFuoriLinea() +
       '<div class="corpo">' + (filtri ? corpoVerificaFiltri() : corpoModello()) + "</div>";
   }
   function corpoVerificaFiltri() {
@@ -4343,8 +4356,12 @@
     stato.hashPrima = h;
     // v26.5: si apre sul Palinsesto; Partite, Live, Giocate e Risultati sono
     // fuori dalla barra (sistema in pausa) ma i loro indirizzi funzionano ancora
-    if (h === "#/" || h === "#" || h === "#/oggi") {
-      // v28.8: l'app si apre su Oggi
+    if (h === "#/" || h === "#") {
+      // v37.1 (richiesta dell'utente): l'app si apre sulle partite (il Palinsesto); Oggi è in Altro
+      vista = "palinsesto"; html = stato.pal ? vistaPalinsesto() : senzaPalinsesto();
+    } else if (h === "#/altro") {
+      vista = "altro"; html = vistaAltro();
+    } else if (h === "#/oggi") {
       vista = "oggi"; html = vistaInizio();
     } else if (h.indexOf("#/palinsesto/filtro/") === 0) {
       // v29.0: dalla notifica di un filtro salvato: si applica il filtro e si va al Palinsesto
@@ -4395,8 +4412,10 @@
         scorso = true;
       }
     }
+    // v37.1: nella barra solo Partite, Filtri e Altro; le altre pagine accendono Altro
+    var evid = vista === "palinsesto" || (vista === "risultati" && stato.risultati === "filtri") ? vista : "altro";
     document.querySelectorAll("#barra a").forEach(function (a) {
-      var attiva = a.getAttribute("data-vista") === vista;
+      var attiva = a.getAttribute("data-vista") === evid;
       a.classList.toggle("attiva", attiva);
       if (attiva) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
