@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "37.2";
+  var VERSIONE_APP = "37.3";
 
   var stato = {
     dati: null,
@@ -2077,20 +2077,23 @@
     var html = '<p class="testo fioco">Dal ' + esc(dataBreve(data(v.dal))) + ": le partite che al calcio d'inizio avevano l'etichetta " +
       "di un filtro pronto. <b>Uscita</b> = quante volte la giocata del filtro è andata; <b>attesa</b> = la percentuale delle analisi " +
       "sull'archivio. Con meno di 100 casi i numeri ballano molto.</p>";
-    (v.filtri || []).forEach(function (f) {
-      var p = f.casi ? Math.round(100 * f.uscite / f.casi) : null;
-      html += '<section class="riquadro carta"><span class="etichetta">' + esc(f.nome) + "</span>" +
-        '<div class="verdetto">' + (p == null ? "–" : p + "%") + ' <small class="fioco">attesa ' + f.atteso + "%</small></div>" +
-        '<p class="testo fioco">' + esc(f.giocata || "") + ": " + f.uscite + " su " + f.casi + (f.casi === 1 ? " caso" : " casi") +
-        (f.partite !== f.casi ? " (" + f.partite + " partite finite)" : "") + (f.in_attesa ? " · " + f.in_attesa + " in attesa del risultato" : "") +
-        (f.casi && f.casi < 100 ? " · pochi dati" : "") + "</p>" +
-        // v35.5 (richiesta dell'utente): gli over 1,5 2T divisi per gol all'intervallo, con la quota minima della didascalia
-        (f.fasce ? '<div class="tabella"><span class="ti">All\'intervallo</span><span class="ti dx">Casi</span><span class="ti dx">Uscita</span>' +
-          '<span class="ti dx">Quota min.</span>' + f.fasce.map(function (x) {
-            return '<span class="c nome">' + esc(x.nome) + '</span><span class="c dx">' + x.casi + '</span><span class="c dx forte">' +
-              (x.casi ? Math.round(100 * x.uscite / x.casi) + "%" : "–") + '</span><span class="c dx">' + esc(x.min) + "</span>";
-          }).join("") + "</div>" : "") + "</section>";
-    });
+    // v37.3 (richiesta dell'utente, meno dispersiva): una riga per filtro invece di un riquadro
+    html += '<section class="carta ver-lista"><div class="ver-riga ver-testa"><span>Filtro</span><span>Uscita</span><span>Attesa</span><span>Casi</span></div>' +
+      (v.filtri || []).map(function (f) {
+        var p = f.casi ? Math.round(100 * f.uscite / f.casi) : null;
+        var tono = p == null || f.casi < 20 ? "" : p >= f.atteso ? " su" : p <= f.atteso - 10 ? " giu" : "";
+        var dett = esc(f.giocata || "") + ": " + f.uscite + " su " + f.casi + (f.partite !== f.casi ? " (" + f.partite + " partite finite)" : "") +
+          (f.in_attesa ? " · " + f.in_attesa + " in attesa" : "");
+        return '<div class="ver-riga"><span class="ver-nome"><b>' + esc(f.nome) + "</b><small>" + dett + "</small></span>" +
+          '<span class="ver-uscita' + tono + '">' + (p == null ? "–" : p + "%") + "</span><span>" + f.atteso + "%</span><span>" + f.casi +
+          (f.casi && f.casi < 100 ? "<small>pochi</small>" : "") + "</span></div>" +
+          // v35.5 (richiesta dell'utente): gli over 1,5 2T divisi per gol all'intervallo, con la quota minima della didascalia
+          (f.fasce ? '<details class="ver-fasce"><summary>Per gol all\'intervallo</summary><div class="tabella"><span class="ti">All\'intervallo</span>' +
+            '<span class="ti dx">Casi</span><span class="ti dx">Uscita</span><span class="ti dx">Quota min.</span>' + f.fasce.map(function (x) {
+              return '<span class="c nome">' + esc(x.nome) + '</span><span class="c dx">' + x.casi + '</span><span class="c dx forte">' +
+                (x.casi ? Math.round(100 * x.uscite / x.casi) + "%" : "–") + '</span><span class="c dx">' + esc(x.min) + "</span>";
+            }).join("") + "</div></details>" : "");
+      }).join("") + "</section>";
     var ultime = v.ultime || [];
     html += '<h2 class="titoletto">Ultime partite</h2>' + (ultime.length ? '<div class="sto-lista">' + ultime.map(function (u) {
       var d = data(u.inizio), r = u.ft ? u.ft[0] + "-" + u.ft[1] + (u.ht ? " <small>1T " + u.ht[0] + "-" + u.ht[1] + "</small>" : "") :
@@ -3218,12 +3221,12 @@
             return '<span class="pal-esito"><b>' + esc(nomeEsito(e)) + "</b> " + pct(e.p) + " · " +
               (e.q ? quota(e.q) : "giusta " + quota(e.qf)) + "</span>";
           }).join("") + (x.scelti.length > 3 ? '<span class="pal-altri">+' + (x.scelti.length - 3) + "</span>" : "");
-        } else {
-          sotto = p.qover ? '<span class="pal-esito">Over 2,5 <b>' + quota(p.qover) + '</b></span><span class="pal-esito">Under 2,5 <b>' +
-            quota(p.qunder) + "</b></span>" : "";
-        }
+        } else sotto = "";   // v37.3: Over/Under 2,5 solo nella pagina della partita (scheda più corta)
         var qd = quasiDi(m);   // v36.0
-        html += '<a class="partita carta' + (x.quasi || (stato.pEtich && !nomiF.length && qd.length) ? " pal-quasi" : "") + '" ' + (segna ? 'id="pal-adesso" ' : "") + 'href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
+        // v37.3: al massimo 2 etichette dei filtri, le altre come "+n"
+        var piuF = Math.max(0, nomiF.length + qd.length - 2);
+        if (piuF) { nomiF = nomiF.slice(0, 2); qd = qd.slice(0, Math.max(0, 2 - nomiF.length)); }
+        html += '<a class="partita compatta carta' + (x.quasi || (stato.pEtich && !nomiF.length && qd.length) ? " pal-quasi" : "") + '" ' + (segna ? 'id="pal-adesso" ' : "") + 'href="#/palinsesto/' + encodeURIComponent(m.id) + '">' +
           '<div class="riga"><div class="ora"><b>' + (ordinato ? esc(dataBreve(data(m.inizio))) + " " : "") + oraDi(data(m.inizio)) +
           "</b><span>" + esc(etichetta(m.campionato)) + "</span></div>" +
           '<div class="etichette">' + (r ? '<span class="badge uff">FINITA ' + r[0] + "-" + r[1] + "</span>" : liveBadge(m)) +
@@ -3242,6 +3245,7 @@
           })(valoreFinale(m, finale)) : "") +
           (nomiF.length || qd.length || m.senza_pin ? '<div class="pal-sotto pal-filtri">' + nomiF.map(function (t) { return '<span class="pal-filtro">' + esc(t) + "</span>"; }).join("") +
             qd.map(function (q) { return '<span class="pal-filtro quasi" title="' + esc(q.t) + '">≈ ' + esc(q.nome) + " (quasi, +" + q.piu + "%)</span>"; }).join("") +
+            (piuF ? '<span class="pal-filtro piu">+' + piuF + "</span>" : "") +
             (m.senza_pin ? '<span class="pal-filtro senza">senza quota Pinnacle</span>' : "") + "</div>" : "") +
           "</a>";
       });
@@ -4429,6 +4433,7 @@
       vista = "partite"; html = stato.dati ? vistaPartite() : senzaDati();
     }
     schermo.innerHTML = html;
+    raccogliSpiegazioni(schermo);   // v37.3
     var altezzaBarra = sistemaBarra();
     // v28.3: aprendo il Palinsesto si parte dalle partite in corso (o dalla prossima), sotto i filtri fissi
     var scorso = false;
@@ -4452,6 +4457,20 @@
     if (live) live.classList.toggle("con-avviso", inPausaAdesso().length > 0);
     return scorso;
   }
+  // v37.3 (richiesta dell'utente, meno testo): le spiegazioni lunghe si chiudono dietro una "i" che si tocca per leggerle.
+  // Non quelle dentro i riquadri dei numeri (sono dati, non spiegazioni).
+  function raccogliSpiegazioni(radice) {
+    var pp = radice.querySelectorAll("p.pal-spiega, p.testo.fioco, p.nota-piccola, p.nota");
+    for (var i = 0; i < pp.length; i++) {
+      var p = pp[i];
+      if ((p.textContent || "").length < 110 || p.closest("details.info, .riquadro, .incorso-riga")) continue;
+      var d = document.createElement("details");
+      d.className = "info";
+      d.innerHTML = '<summary>' + icona("info") + "<span>Spiegazione</span></summary>";
+      p.parentNode.insertBefore(d, p);
+      d.appendChild(p);
+    }
+  }
   function ridisegnaFermo() {
     // v34.1: nel Palinsesto si resta sulla stessa partita anche se sopra cambiano le righe (etichette dei filtri arrivate
     // dopo, partite nuove o finite)
@@ -4471,6 +4490,7 @@
     var vecchio = schermo.querySelector(".corpo"), nuovo = tmp.querySelector(".corpo");
     if (!vecchio || !nuovo) { disegna(); return; }
     vecchio.innerHTML = nuovo.innerHTML;
+    raccogliSpiegazioni(vecchio);   // v37.3
     var s1 = schermo.querySelector(".sottotitolo"), s2 = tmp.querySelector(".sottotitolo");
     if (s1 && s2) s1.innerHTML = s2.innerHTML;
     // v28.4: si riscrivono i pezzi segnati con data-agg (menu, filtri accesi, conteggio, valori delle barre)

@@ -741,3 +741,35 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 /* v37.2: partite finite raccolte */
 .pal-finite { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 0 0 10px; padding: 10px; border-radius: 12px; border: 1px dashed var(--bordo); background: transparent; color: var(--grigio); font: inherit; font-size: 14px; cursor: pointer; }
 .pal-finite .ic { width: 16px; height: 16px; }
+/* v37.3: schede del Palinsesto più corte */
+.partita.compatta { gap: 8px; padding: 11px 14px; }
+.partita.compatta .ora b { font-size: 18px; }
+.partita.compatta .squadre { gap: 3px; }
+.partita.compatta .squadre span { font-size: 15px; }
+.partita.compatta .pillola.quota { min-width: 50px; padding: 3px 5px; }
+.partita.compatta .pillola.quota b { font-size: 16px; }
+.partita.compatta .pillola small { font-size: 9px; }
+.partita.compatta .pal-sotto { gap: 4px 8px; }
+.pal-filtro.piu { color: var(--testo2); background: var(--carta2); }
+/* v37.3: spiegazioni dietro la "i" */
+details.info { margin: 2px 0; }
+details.info > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--testo3); font-size: 13px; padding: 4px 0; }
+details.info > summary::-webkit-details-marker { display: none; }
+details.info > summary .ic { width: 16px; height: 16px; }
+details.info[open] > summary span { display: none; }
+details.info > p { margin: 4px 0 0; }
+/* v37.3: verifica dei filtri in righe */
+.ver-lista { padding: 4px 14px; }
+.ver-riga { display: grid; grid-template-columns: 1fr 58px 52px 44px; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--linea); font-size: 14px; }
+.ver-riga > span:not(.ver-nome) { text-align: right; display: flex; flex-direction: column; align-items: flex-end; color: var(--testo2); }
+.ver-riga small { font-size: 11px; color: var(--testo3); }
+.ver-testa { border-top: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--testo3); padding-bottom: 4px; }
+.ver-testa > span { color: var(--testo3) !important; }
+.ver-nome { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ver-nome b { font-size: 15px; }
+.ver-riga .ver-uscita { font-family: var(--titolo); font-size: 20px; font-weight: 700; color: var(--testo); }
+.ver-riga .ver-uscita.su { color: var(--lime); }
+.ver-riga .ver-uscita.giu { color: var(--arancio); }
+.ver-fasce { padding: 0 0 10px; }
+.ver-fasce > summary { cursor: pointer; font-size: 13px; color: var(--turchese); padding: 2px 0 8px; }
+.ver-testa > span:first-child { align-items: flex-start; text-align: left; }
