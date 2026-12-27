@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "37.3";
+  var VERSIONE_APP = "37.4";
 
   var stato = {
     dati: null,
@@ -3732,19 +3732,43 @@
     ((stato.pal && stato.pal.partite) || []).concat((stato.pal && stato.pal.senza_pinnacle) || []).forEach(function (x) { if (x.id === id) m = x; });
     return m;
   }
+  // v37.4 (richiesta dell'utente): in cima alla partita le probabilità principali e i filtri, il resto nelle tendine sotto
+  function riassuntoPartita(m) {
+    var mercati = m.mercati || [];
+    function esito(k, nome) {
+      for (var i = 0; i < mercati.length; i++) if (mercati[i].k === k) {
+        for (var j = 0; j < mercati[i].esiti.length; j++) if (mercati[i].esiti[j][0] === nome) return mercati[i].esiti[j];
+      }
+      return null;
+    }
+    var voci = [["1x2", "1", "1"], ["1x2", "X", "X"], ["1x2", "2", "2"], ["ou_2.5", "Over 2,5", "Over 2,5"], ["gng", "Gol", "Gol"],
+                ["pt_ou_0.5", "Over 0,5", "Over 0,5 1T"]];
+    var celle = voci.map(function (v) {
+      var e = esito(v[0], v[1]);
+      if (!e) return "";
+      return '<div class="rias-cella"><small>' + esc(v[2]) + "</small><b>" + pct(e[2]) + "</b><i>" + (e[1] ? quota(e[1]) : "") + "</i></div>";
+    }).join("");
+    var f = filtriDellaPartita(m);
+    if (!celle && !f.length) return "";
+    return '<section class="carta riassunto">' + (celle ? '<div class="rias-griglia">' + celle + "</div>" : "") +
+      (f.length ? '<div class="rias-filtri">' + f.map(function (t) { return '<span class="pal-filtro">' + esc(t) + "</span>"; }).join("") + "</div>" : "") +
+      '<p class="rias-nota">Probabilità senza margine e quota di Pinnacle</p></section>';
+  }
   function vistaPalPartita(id) {
     var m = palTrova(id);
-    var torna = stato.indietroPal, nomeTorna = !torna ? "Palinsesto" : torna.indexOf("#/valuebet") === 0 ? "Value bet" : torna.indexOf("#/livevb") === 0 ? "Live value bet" :
+    var torna = stato.indietroPal, nomeTorna = !torna ? "Partite" : torna.indexOf("#/valuebet") === 0 ? "Value bet" : torna.indexOf("#/livevb") === 0 ? "Live value bet" :
       torna.indexOf("#/movimenti") === 0 ? "Movimenti" : torna === "#/" || torna === "#/oggi" ? "Oggi" : "Indietro";
     var indietro = '<a class="indietro" href="' + esc(torna || "#/palinsesto") + '">' + icona("sinistra") + esc(nomeTorna) + "</a>";
     if (!m) return indietro + '<div class="vuoto"><h3>Partita non trovata</h3>Forse è già passata o Pinnacle non la quota più.</div>';
     var d = data(m.inizio), r = m.risultato;
     var n = nomeLega(m.campionato), b = bandiera(n.paese);
-    var html = indietro + testa(m.casa + " – " + m.fuori,
-      esc((b ? b + " " : "") + n.nome + (n.paese && !b ? " · " + n.paese : "")) + " · " + esc(dataBreve(d)) + " " + oraDi(d));
     var siPref = !!preferiti()[m.id];
-    html += '<div class="corpo"><div class="riga-chip stretta"><button class="chip leggero' + (siPref ? " attivo" : "") +
-      '" data-pref="' + esc(m.id) + '">' + (siPref ? "★ Nei preferiti" : "☆ Aggiungi ai preferiti") + "</button></div>";
+    // v37.4: la stellina dei preferiti nel titolo invece di una riga a parte
+    var html = indietro + testa(m.casa + " – " + m.fuori,
+      esc((b ? b + " " : "") + n.nome + (n.paese && !b ? " · " + n.paese : "")) + " · " + esc(dataBreve(d)) + " " + oraDi(d),
+      '<button class="stella-titolo' + (siPref ? " attiva" : "") + '" data-pref="' + esc(m.id) + '" aria-label="' +
+      (siPref ? "Togli dai preferiti" : "Aggiungi ai preferiti") + '">' + (siPref ? "★" : "☆") + "</button>");
+    html += '<div class="corpo">';
     if (r) {
       html += '<section class="riquadro carta"><span class="etichetta">Finita</span><div class="verdetto">' + r[0] + " – " + r[1] + "</div>" +
         (r[2] != null ? '<p class="testo fioco">Primo tempo ' + r[2] + " – " + r[3] + "</p>" : "") + "</section>";
@@ -3778,6 +3802,7 @@
     }
     var mercati = m.mercati || [];
     var filtro = filtroAttivo();
+    html += riassuntoPartita(m);   // v37.4
     function trova(k) { for (var i = 0; i < mercati.length; i++) if (mercati[i].k === k) return mercati[i]; return null; }
     function semplice(k, titolo, inizio, nomi) {
       var mk = trova(k);
@@ -3789,7 +3814,7 @@
     }
     var ou = mercati.filter(function (mk) { return mk.k.indexOf("ou_") === 0; });
     var ptou = mercati.filter(function (mk) { return mk.k.indexOf("pt_ou_") === 0; });
-    html += '<h2 class="titoletto">Partita</h2>' + semplice("1x2", "1X2", true, ["1", "X", "2"]) +
+    html += '<h2 class="titoletto">Partita</h2>' + semplice("1x2", "1X2", false, ["1", "X", "2"]) +   // v37.4: chiuso, c'è il riassunto
       semplice("dc", "Doppia chance", false, null) + semplice("gng", "Gol/NoGol", false, ["Gol", "NoGol"]) +
       (ou.length ? sezioneLinee(m, "ou", "Under/Over", ou, filtro) : "");
     var pt = semplice("pt_1x2", "1X2 primo tempo", false, ["1", "X", "2"]) +
