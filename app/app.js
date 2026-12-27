@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var VERSIONE_APP = "36.9";
+  var VERSIONE_APP = "37.0";
 
   var stato = {
     dati: null,
@@ -3156,6 +3156,7 @@
               '<br><button data-pazzera="1">Mostra tutto</button></div>';
     }
     html += sezioneInCorso(conPin.concat(stato.pal.senza_pinnacle || []), etichetteDi);   // v36.9
+    html += sezioneFinali(conPin.concat(stato.pal.senza_pinnacle || []));   // v37.0
     if (stato.pEtich && filtrate.length) html += tendinaEtich(sc);   // v36.2 (senza partite è sopra il messaggio)
     // v36.1 (richiesta dell'utente): con "solo partite con un filtro", finché lo storico non è arrivato si vedono solo i filtri sulle quote
     if (stato.pEtich && !stato.sto && filtrate.length) {
@@ -3240,6 +3241,47 @@
     return html + "</section>";
   }
 
+  // v37.0 (richiesta dell'utente): classifica delle partite non iniziate con più gol nel finale del 1° tempo (dal 36') o della
+  // partita (dal 76'): media delle % delle due squadre (ultime 10 con i minuti dei gol, tutte le competizioni), almeno 6 a testa
+  var FINALI_MIN = 6, FINALI_QUANTE = 20;
+  function sezioneFinali(tutte) {
+    if (!stato.sto || !stato.sto.partite) return "";
+    var i = stato.pFinale === "f76" ? 1 : 0, adesso = Date.now(), visti = {};
+    var righe = [];
+    tutte.forEach(function (m) {
+      var s = stato.sto.partite[m.id];
+      if (visti[m.id] || !s || m.risultato || data(m.inizio).getTime() <= adesso) return;
+      visti[m.id] = 1;
+      if ((s.casa.tm || []).length < FINALI_MIN || (s.fuori.tm || []).length < FINALI_MIN) return;
+      var a = percFinali(s.casa.tm, i), b = percFinali(s.fuori.tm, i), l = s.campionato || {};
+      var lc = i ? (l.nm >= STO_CAMP_MIN ? l.g76 : null) : (l.nf >= STO_CAMP_MIN ? l.g36 : null);
+      righe.push({ m: m, a: a, b: b, l: lc, v: (a + b) / 2 });
+    });
+    if (!righe.length) return "";
+    righe.sort(function (x, y) { return y.v - x.v || (x.l == null ? 0 : -x.l) - (y.l == null ? 0 : -y.l) || data(x.m.inizio) - data(y.m.inizio); });
+    var aperta = aperto("pal-finali", false);
+    var html = '<section class="sezione carta pal-finali' + (aperta ? " aperta" : "") + '"><button class="sezione-testa" data-tog="pal-finali" aria-expanded="' +
+      aperta + '"><span class="sezione-nome">Gol nel finale</span><span class="sezione-sunto">' +
+      (i ? "dal 76' alla fine" : "dal 36' alla fine del 1° tempo") + " · " + righe.length + " partite</span>" +
+      icona(aperta ? "su" : "giu", "freccia") + "</button>";
+    if (aperta) {
+      html += '<div class="sezione-corpo"><div class="finali-scelta"><button data-pfinale="f36"' + (i ? "" : ' class="attivo"') +
+        ">Finale 1° tempo (35'-45')</button><button data-pfinale=\"f76\"" + (i ? ' class="attivo"' : "") + ">Finale partita (75'-90')</button></div>" +
+        righe.slice(0, FINALI_QUANTE).map(function (x) {
+          var d = data(x.m.inizio);
+          return '<a class="incorso-riga" href="#/palinsesto/' + encodeURIComponent(x.m.id) + '"><span class="badge finali">' + Math.round(x.v) +
+            '%</span><span class="incorso-sq"><b>' + esc(x.m.casa) + " – " + esc(x.m.fuori) + "</b><small>" +
+            (chiaveGiorno(d) !== chiaveGiorno(new Date()) ? esc(dataBreve(d)) + " " : "") + oraDi(d) + " · casa " + x.a + "% · ospite " + x.b + "%" +
+            (x.l != null ? " · camp. " + Math.round(x.l) + "%" : "") + "</small></span></a>";
+        }).join("") +
+        '<p class="pal-spiega">Partite non ancora iniziate, dalla più alta: % di partite con un gol (segnato o subito) ' +
+        (i ? "dal 76' alla fine, recupero compreso" : "dal 36' alla fine del 1° tempo, recupero compreso") +
+        ", media delle due squadre sulle ultime 10 partite di cui si conoscono i minuti dei gol (tutte le competizioni). " +
+        "Solo informazione: non dice se la quota conviene.</p></div>";
+    }
+    return html + "</section>";
+  }
+
   // ---------------------------------------------------------------
   //  PAGINA DELLA PARTITA DEL PALINSESTO (v28.4, richiesta dell'utente): mercati in sezioni che si aprono, e per
   //  ognuno l'andamento delle quote di Pinnacle (andamento.json, scaricato alla prima partita aperta) col grafico
@@ -3309,10 +3351,31 @@
           "</span></div>";
       }).join("") + "</div>" : '<p class="testo fioco">Nessuna partita nell\'archivio (dal 1° gennaio 2026).</p>');
     }
+    html += bloccoFinali(s);   // v37.0
     html += ultime(m.casa + ": ultime in casa", s.casa) + ultime(m.fuori + ": ultime fuori", s.fuori) +
       '<p class="testo fioco">Risultati dalla parte della squadra (gol fatti-subiti). V vinta, P pari, S sconfitta. ' +
       "Il nome della competizione compare quando non è questo campionato.</p>";
     return html;
+  }
+  // v37.0 (richiesta dell'utente): % di partite con un gol (segnato o subito) nel finale del 1° tempo e della partita
+  function percFinali(rr, i) {
+    rr = rr || [];
+    return rr.length ? Math.round(100 * rr.filter(function (r) { return r[i]; }).length / rr.length) : null;
+  }
+  function bloccoFinali(s) {
+    var c = s.casa, f = s.fuori, l = s.campionato || {};
+    if (!c.tm && !f.tm) return "";
+    function cella(rr, i) { var v = percFinali(rr, i); return v == null ? "–" : v + "%"; }
+    function riga(nome, i, kl, kn) {
+      return '<span class="c nome">' + nome + '</span><span class="c dx forte">' + cella(c.tm, i) + '</span><span class="c dx forte">' +
+        cella(f.tm, i) + '</span><span class="c dx">' + (l[kl] != null && l[kn] >= STO_CAMP_MIN ? Math.round(l[kl]) + "%" : "–") + "</span>";
+    }
+    return '<div class="and-titolo">Gol nel finale</div><div class="tabella"><span class="ti">Partite con un gol</span><span class="ti dx">Casa</span>' +
+      '<span class="ti dx">Ospite</span><span class="ti dx">Camp.</span>' +
+      riga("Dal 36' alla fine del 1° tempo", 0, "g36", "nf") + riga("Dal 76' alla fine", 1, "g76", "nm") + "</div>" +
+      '<p class="testo fioco">Gol segnati o subiti, recupero compreso. Squadre: ultime ' + Math.max((c.tm || []).length, (f.tm || []).length) +
+      " partite di cui si conoscono i minuti dei gol (" + (c.tm || []).length + " casa, " + (f.tm || []).length +
+      " ospite), tutte le competizioni. Campionato: la stagione.</p>";
   }
   // v30.2 (richiesta dell'utente, sul modello della "Criteria List"): criteri sullo storico per filtrare il Palinsesto.
   // Ogni criterio: chi (cc casa in casa, of ospite fuori, ct/ot casa/ospite in tutte), cosa (conteggio o media),
@@ -3323,8 +3386,13 @@
   var STO_CHI_BREVE = { cc: "Casa", of: "Ospite", ct: "Casa (tutte)", ot: "Ospite (tutte)", cl: "Campionato" };
   var STO_CAMP_MIN = 20;
   // v33.9 (richiesta dell'utente): anche % di partite del campionato con gol nel 1° tempo e con gol dopo il 75'
-  var STO_CL_COSA = [["mt", "Gol totali a partita"], ["p1t", "% partite con gol nel 1° tempo"], ["g76", "% partite con gol dopo il 75'"]];
-  function stoClPerc(c) { return c.chi === "cl" && (c.cosa === "p1t" || c.cosa === "g76"); }
+  var STO_CL_COSA = [["mt", "Gol totali a partita"], ["p1t", "% partite con gol nel 1° tempo"], ["g36", "% partite con gol dopo il 35' (1° tempo)"],
+                     ["g76", "% partite con gol dopo il 75'"]];   // v37.0: g36
+  function stoClPerc(c) { return c.chi === "cl" && (c.cosa === "p1t" || c.cosa === "g36" || c.cosa === "g76"); }
+  function stoClNome(k) { return k === "p1t" ? "nel 1° tempo " : k === "g36" ? "dopo il 35' (1° tempo) " : "dopo il 75' "; }   // v37.0
+  // v37.0 (richiesta dell'utente): gol nel finale del 1° tempo (dal 36') e della partita (dal 76'), segnati o subiti, sulle ultime
+  // partite con i minuti dei gol (storico.json -> um stesso campo, tm tutte: [1° tempo, partita])
+  var STO_FINALI = { f36: 0, f76: 1 };
   var STO_COSA = [
     { gruppo: "Quante partite", voci: [["o05", "Over 0,5"], ["o15", "Over 1,5"], ["o25", "Over 2,5"], ["o35", "Over 3,5"],
       ["u05", "Under 0,5"], ["u15", "Under 1,5"], ["u25", "Under 2,5"], ["u35", "Under 3,5"],
@@ -3333,6 +3401,7 @@
       ["u15_2t", "Under 1,5 2° tempo"],   // v32.8: conteggi del 2° tempo (finale meno 1° tempo)
       ["gol", "Gol (segnano tutte e due)"], ["segna", "Ha segnato"],
       ["cs", "Non ha subito gol"], ["v", "Vinte"], ["x", "Pari"], ["p", "Perse"]] },
+    { gruppo: "Gol nel finale (minuti dei gol)", voci: [["f36", "Gol dopo il 35' (1° tempo)"], ["f76", "Gol dopo il 75'"]] },   // v37.0
     { gruppo: "Media a partita", voci: [["mf", "Gol fatti"], ["ms", "Gol subiti"], ["mt", "Gol totali"], ["m1t", "Gol nel 1° tempo"],
       ["mf1t", "Gol fatti nel 1° tempo"], ["ms1t", "Gol subiti nel 1° tempo"],
       ["m2t", "Gol nel 2° tempo"], ["mf2t", "Gol fatti nel 2° tempo"], ["ms2t", "Gol subiti nel 2° tempo"]] }
@@ -3342,10 +3411,10 @@
   function stoCriteri() {
     try { var v = JSON.parse(stato.pSto || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
   }
-  function stoNomeCosa(k) { return nomeOpzione(STO_COSA[0].voci.concat(STO_COSA[1].voci), k); }
+  function stoNomeCosa(k) { return nomeOpzione(STO_COSA[0].voci.concat(STO_COSA[1].voci, STO_COSA[2].voci), k); }
   function stoEtichetta(c) {
     var chi = nomeOpzione(STO_CHI, c.chi), op = c.op === "max" ? "al massimo " : "almeno ";
-    if (stoClPerc(c)) return "Campionato: partite con gol " + (c.cosa === "p1t" ? "nel 1° tempo " : "dopo il 75' ") + op +
+    if (stoClPerc(c)) return "Campionato: partite con gol " + stoClNome(c.cosa) + op +
       String(c.val).replace(".", ",") + "% (stagione)";
     if (c.chi === "cl") return "Campionato: gol a partita " + op + numSto(c.val).replace(/,00$/, "") + " (stagione)";
     if (STO_MEDIE[c.cosa]) return chi + ": " + stoNomeCosa(c.cosa).toLowerCase() + " a partita " + op + numSto(c.val).replace(/,00$/, "") +
@@ -3359,9 +3428,14 @@
       if (!l) return null;
       if (c.cosa === "p1t") return l.n1t >= STO_CAMP_MIN && l.over05_1t != null ? l.over05_1t : null;   // v33.9
       if (c.cosa === "g76") return l.nm >= STO_CAMP_MIN && l.g76 != null ? l.g76 : null;
+      if (c.cosa === "g36") return l.nf >= STO_CAMP_MIN && l.g36 != null ? l.g36 : null;   // v37.0
       return l.n >= STO_CAMP_MIN && l.fatti != null && l.subiti != null ? l.fatti + l.subiti : null;
     }
     var sq = c.chi === "cc" || c.chi === "ct" ? s.casa : s.fuori;
+    if (STO_FINALI[c.cosa] != null) {   // v37.0: conteggio sulle ultime partite con i minuti dei gol
+      var fin = ((c.chi === "cc" || c.chi === "of" ? sq.um : sq.tm) || []).slice(0, c.n);
+      return fin.length < c.n ? null : fin.filter(function (r) { return r[STO_FINALI[c.cosa]]; }).length;
+    }
     var righe = ((c.chi === "cc" || c.chi === "of" ? sq.u : sq.t) || []).slice(0, c.n);
     if (STO_PRIMO_TEMPO[c.cosa]) righe = righe.filter(function (r) { return r[2] != null && r[3] != null; });
     if (righe.length < c.n) return null;
@@ -3411,7 +3485,7 @@
       var c = criteri[i], v = stoValore(s, c);
       if (v == null || (c.op === "max" ? v > c.val + 1e-9 : v < c.val - 1e-9)) return null;
       if (c.chi === "cl") {
-        valori.push(stoClPerc(c) ? "Campionato gol " + (c.cosa === "p1t" ? "nel 1° tempo " : "dopo il 75' ") + String(v).replace(".", ",") + "%" :
+        valori.push(stoClPerc(c) ? "Campionato gol " + stoClNome(c.cosa) + String(v).replace(".", ",") + "%" :
           "Campionato gol a partita " + numSto(v));
         continue;
       }
@@ -3448,7 +3522,8 @@
       (nv.chi === "cl" ? "" : '<label class="tendina"><span>Su quante</span>' + sel("n", [["5", "Ultime 5"], ["8", "Ultime 8"], ["10", "Ultime 10"]]) + "</label>") +
       "</div>" + bottoniCriterio("psto", stato.stoModifica) +
       '<p class="pal-spiega">Restano le partite che rispettano tutti i criteri. Le partite senza storico (di solito quelle oltre ' +
-      "domani) non compaiono. Casa in casa e ospite fuori contano tutte le competizioni. I minuti dei gol non ci sono nell'archivio. " +
+      "domani) non compaiono. Casa in casa e ospite fuori contano tutte le competizioni. Gol nel finale: gol segnati o subiti dal 36' " +
+      "alla fine del 1° tempo o dal 76' alla fine, sulle ultime partite di cui si conoscono i minuti dei gol. " +
       "Campionato: gol a partita e percentuali in tutta la stagione; con meno di 20 partite giocate la partita non passa " +
       "(gol dopo il 75': solo le partite con i minuti dei gol). Con un criterio sullo storico compaiono anche le partite " +
       "di oggi e domani senza quote Pinnacle, segnate così.</p>";
@@ -4390,8 +4465,8 @@
       var cs = el.getAttribute("data-pstonuovo"), nv = stato.stoNuovo;
       nv[cs] = cs === "n" ? Number(el.value) : el.value;
       if (cs === "chi" && nv.chi === "cl") { nv.cosa = "mt"; nv.n = 10; nv.val = 2.5; }   // v33.8
-      else if (cs === "chi" && (nv.cosa === "p1t" || nv.cosa === "g76")) { nv.cosa = "mt"; nv.val = 2.5; }   // v33.9
-      if (cs === "cosa") nv.val = nv.chi === "cl" ? (nv.cosa === "p1t" ? 75 : nv.cosa === "g76" ? 50 : 2.5) :
+      else if (cs === "chi" && (nv.cosa === "p1t" || nv.cosa === "g36" || nv.cosa === "g76")) { nv.cosa = "mt"; nv.val = 2.5; }   // v33.9, v37.0
+      if (cs === "cosa") nv.val = nv.chi === "cl" ? (nv.cosa === "p1t" ? 75 : nv.cosa === "g76" ? 50 : nv.cosa === "g36" ? 40 : 2.5) :
         STO_MEDIE[nv.cosa] ? 2.5 : Math.min(8, nv.n);
       if (!STO_MEDIE[nv.cosa] && !stoClPerc(nv) && nv.val > nv.n) nv.val = nv.n;
       var pan = schermo.querySelector('[data-agg="sto"]');
@@ -4547,6 +4622,7 @@
       aggiornaPalinsesto();
     }
     else if (el.hasAttribute("data-ptogli")) { togliFiltro(el.getAttribute("data-ptogli")); aggiornaPalinsesto(); }
+    else if (el.hasAttribute("data-pfinale")) { stato.pFinale = el.getAttribute("data-pfinale"); ridisegnaFermo(); }   // v37.0
     else if (el.hasAttribute("data-tog")) {
       var tk = el.getAttribute("data-tog");
       stato.tog[tk] = !el.getAttribute("aria-expanded") || el.getAttribute("aria-expanded") === "false";

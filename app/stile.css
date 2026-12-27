@@ -724,3 +724,9 @@ a.link-partita .apri { font-family: var(--corpo); text-transform: none; letter-s
 .incorso-riga:first-child { border-top: 0; }
 .incorso-sq { display: flex; flex-direction: column; min-width: 0; }
 .incorso-sq small { color: var(--testo2); }
+/* v37.0: gol nel finale */
+.pal-finali { margin-bottom: 12px; }
+.finali-scelta { display: flex; gap: 8px; flex-wrap: wrap; }
+.finali-scelta button { flex: 1 1 140px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--bordo); background: transparent; color: var(--testo); font: inherit; font-size: 13px; cursor: pointer; }
+.finali-scelta button.attivo { background: var(--turchese); border-color: var(--turchese); color: #fff; font-weight: 700; }
+.badge.finali { background: var(--turchese); color: #fff; min-width: 44px; text-align: center; }
